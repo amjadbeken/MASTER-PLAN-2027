@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="assets/tailwind-config.js?v=6"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="assets/default-data.js?v=6" defer></script>
+  <script src="assets/default-data.js?v=9" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -96,7 +96,7 @@
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       const cfg = window.COLORCODE_SUPABASE_CONFIG || {};
-      const ALLOWED = ['index.html', 'masterplan.html', 'activations.html', 'budget.html', 'finance.html', 'admin.html'];
+      const ALLOWED = ['index.html', 'schedule.html', 'masterplan.html', 'activations.html', 'budget.html', 'finance.html', 'admin.html'];
       const rawNext = new URLSearchParams(window.location.search).get('next') || 'index.html';
       const nextTarget = ALLOWED.includes(rawNext) ? rawNext : 'index.html';
 

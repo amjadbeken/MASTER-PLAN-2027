@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schedule - COLORCODE 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/tailwind-config.js?v=9"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/default-data.js?v=9" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css?v=9" />
+</head>
+<body data-page="schedule" class="app-outer has-app-shell">
+  <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-6">
+    <p class="text-xs font-mono txt-muted">Memeriksa akun...</p>
+  </div>
+
+  <div id="app-wrapper" class="hidden max-w-[1440px] mx-auto p-0 sm:p-4 lg:p-5">
+    <div class="app-shell sm:rounded-3xl overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-2.5rem)] shadow-xl">
+      <header id="mobile-header"></header>
+      <aside id="app-sidebar"></aside>
+
+      <main class="app-main flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+        <!-- Header Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-2xl font-bold">Schedule</h1>
+            <p class="text-xs txt-muted mt-0.5">Kalender &amp; tracker operasional band (panggungan, event, meeting, dan lainnya).</p>
+          </div>
+          <button type="button" onclick="SC.openModalForm()" class="edit-only min-h-[42px] rounded-xl ui-btn-primary px-4 text-xs font-semibold no-print">+ Tambah jadwal</button>
+        </div>
+
+        <!-- Summary Counters -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Total agenda</p><p id="sc-stat-total" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Mendatang</p><p id="sc-stat-upcoming" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Panggungan / Event</p><p id="sc-stat-gigs" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Selesai</p><p id="sc-stat-done" class="font-display font-bold text-2xl mt-1">0</p></div>
+        </div>
+
+        <!-- Interactive Calendar Card -->
+        <section class="ui-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="sc-cal-title" class="font-display font-bold text-lg">-</h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="SC.shiftMonth(-1)" aria-label="Bulan sebelumnya" class="min-h-[36px] rounded-xl ui-btn-outline px-3 text-xs font-semibold">Prev</button>
+              <button type="button" onclick="SC.jumpToday()" class="min-h-[36px] rounded-xl ui-btn-outline px-3 text-xs font-semibold">Hari ini</button>
+              <button type="button" onclick="SC.shiftMonth(1)" aria-label="Bulan berikutnya" class="min-h-[36px] rounded-xl ui-btn-outline px-3 text-xs font-semibold">Next</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1.5 text-center font-mono text-[10px] uppercase txt-muted">
+            <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div>
+          </div>
+          <div id="sc-cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+        </section>
+
+        <!-- Tracker Table Card -->
+        <section class="ui-card rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-display font-bold text-base">Tracker jadwal</h2>
+            <span id="sc-table-count" class="font-mono text-xs txt-muted">0 jadwal</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
+            <div class="lg:col-span-5">
+              <label for="sc-search" class="sr-only">Cari jadwal</label>
+              <input id="sc-search" type="search" placeholder="Cari judul, lokasi, atau PIC..." oninput="SC.setFilter('search', this.value)" class="w-full min-h-[38px] rounded-xl px-3 text-xs" />
+            </div>
+            <div class="lg:col-span-3">
+              <label for="sc-category" class="sr-only">Filter kategori</label>
+              <select id="sc-category" onchange="SC.setFilter('category', this.value)" class="w-full min-h-[38px] rounded-xl px-2.5 text-xs">
+                <option value="ALL">Semua kategori</option>
+              </select>
+            </div>
+            <div class="lg:col-span-3">
+              <label for="sc-status" class="sr-only">Filter status</label>
+              <select id="sc-status" onchange="SC.setFilter('status', this.value)" class="w-full min-h-[38px] rounded-xl px-2.5 text-xs">
+                <option value="ALL">Semua status</option>
+                <option value="Terjadwal">Terjadwal</option>
+                <option value="Terkonfirmasi">Terkonfirmasi</option>
+                <option value="Berjalan">Berjalan</option>
+                <option value="Selesai">Selesai</option>
+                <option value="Batal">Batal</option>
+              </select>
+            </div>
+            <button type="button" onclick="SC.resetFilters()" class="lg:col-span-1 min-h-[38px] rounded-xl ui-btn-outline text-xs font-semibold">Reset</button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs min-w-[740px]">
+              <thead>
+                <tr class="border-b font-mono text-[10px] uppercase txt-muted" style="border-color: var(--border);">
+                  <th class="py-2.5 pr-3">Tanggal</th>
+                  <th class="py-2.5 px-2">Agenda</th>
+                  <th class="py-2.5 px-2">Kategori</th>
+                  <th class="py-2.5 px-2">Lokasi / PIC</th>
+                  <th class="py-2.5 px-2">Status</th>
+                  <th class="py-2.5 pl-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="sc-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside id="app-right" class="app-right hidden lg:block w-[280px] flex-shrink-0 border-l p-5 overflow-y-auto"></aside>
+    </div>
+  </div>
+
+  <script src="assets/core.js?v=9" defer></script>
+  <script src="assets/schedule.js?v=9" defer></script>
+</body>
+</html>

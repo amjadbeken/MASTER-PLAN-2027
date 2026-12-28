@@ -4,11 +4,12 @@ Folder ini hanya berisi file produksi siap upload ke GitHub dan deploy di **Verc
 
 ## Isi Folder
 - `login.html` (Login Google OAuth)
-- `index.html` (Ringkasan)
+- `index.html` (Ringkasan - 4 platform, saldo Finance live, agenda terdekat Schedule)
+- `schedule.html` (Schedule - kalender & tracker operasional, terkonek ke Finance & Ringkasan)
 - `masterplan.html` (Master Plan 2027)
 - `activations.html` (Aktivasi)
-- `budget.html` (Anggaran & KPI)
-- `finance.html` (Finance)
+- `budget.html` (KPI Scorecard - Spotify, Instagram, YouTube, TikTok)
+- `finance.html` (Finance - KAS vs Credit/DP, rekap bulanan, ekspor CSV, terkonek ke Schedule)
 - `admin.html` (Panel Admin)
 - `assets/` (CSS, JS, logo)
 - `vercel.json` (konfigurasi static site & header cache)
