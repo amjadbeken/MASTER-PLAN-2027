@@ -36,11 +36,11 @@ window.COLORCODE_DEFAULT_STATE = {
       "handle": "COLORCODE",
       "url": "https://www.youtube.com/results?search_query=COLORCODE+band+yogyakarta"
     },
-    "tiktok": {
+      "tiktok": {
       "id": "tiktok",
       "name": "TikTok",
-      "handle": "@colorcode",
-      "url": "https://www.tiktok.com/"
+      "handle": "@colorrrcode",
+      "url": "https://www.tiktok.com/@colorrrcode"
     }
   },
   "kpis": [
