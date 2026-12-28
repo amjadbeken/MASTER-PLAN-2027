@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finance - COLORCODE 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/tailwind-config.js?v=8"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/default-data.js?v=8" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css?v=8" />
+</head>
+<body data-page="finance" class="app-outer has-app-shell">
+  <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-6">
+    <p class="text-xs font-mono txt-muted">Memeriksa akun...</p>
+  </div>
+
+  <div id="app-wrapper" class="hidden max-w-[1440px] mx-auto p-0 sm:p-4 lg:p-5">
+    <div class="app-shell sm:rounded-3xl overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-2.5rem)] shadow-xl">
+      <header id="mobile-header"></header>
+      <aside id="app-sidebar"></aside>
+
+      <main class="app-main flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+        <!-- Header Row -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="font-display text-2xl font-bold">Finance</h1>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <label for="fin-year" class="sr-only">Pilih tahun</label>
+            <select id="fin-year" onchange="FN.setFilter('year', this.value)" class="min-h-[40px] rounded-xl px-3 text-xs font-semibold">
+              <option value="ALL">Semua tahun</option>
+            </select>
+            <label for="fin-month" class="sr-only">Pilih bulan</label>
+            <select id="fin-month" onchange="FN.setFilter('month', this.value)" class="min-h-[40px] rounded-xl px-3 text-xs font-semibold">
+              <option value="ALL">Semua bulan</option>
+            </select>
+            <button type="button" onclick="FN.exportMonthlyCsv()" class="min-h-[40px] rounded-xl ui-btn-outline px-3.5 text-xs font-semibold">
+              Unduh rekap (.csv)
+            </button>
+            <button type="button" onclick="FN.openModalForm()" class="edit-only min-h-[40px] rounded-xl ui-btn-primary px-4 text-xs font-semibold">
+              + Tambah
+            </button>
+          </div>
+        </div>
+
+        <!-- Notice if SQL table not yet created -->
+        <div id="fin-db-banner" role="alert" class="hidden rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs leading-relaxed"></div>
+
+        <!-- Balance Summary Cards: KAS, Credit/DP, Total -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <section class="ui-card rounded-2xl p-5 space-y-1.5">
+            <p class="text-xs font-semibold txt-muted">Saldo KAS (Siap pakai)</p>
+            <p id="fin-saldo-kas" class="font-display font-bold text-2xl tabular-nums">Rp 0</p>
+            <p id="fin-saldo-kas-sub" class="text-[11px] font-mono txt-muted">-</p>
+          </section>
+
+          <section class="ui-card rounded-2xl p-5 space-y-1.5">
+            <p class="text-xs font-semibold txt-muted">Credit / DP (Belum cair)</p>
+            <p id="fin-saldo-credit" class="font-display font-bold text-2xl tabular-nums">Rp 0</p>
+            <p id="fin-saldo-credit-sub" class="text-[11px] font-mono txt-muted">-</p>
+          </section>
+
+          <section class="ui-card rounded-2xl p-5 space-y-1.5">
+            <p class="text-xs font-semibold txt-muted">Total saldo (KAS + Credit)</p>
+            <p id="fin-saldo-total" class="font-display font-bold text-2xl tabular-nums">Rp 0</p>
+            <p id="fin-saldo-total-sub" class="text-[11px] font-mono txt-muted">-</p>
+          </section>
+        </div>
+
+        <!-- Monthly Income & Expense Summary + Breakdown -->
+        <section class="ui-card rounded-2xl p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-display font-bold text-base">Rekap pemasukan &amp; pengeluaran per bulan</h2>
+            <span class="text-xs txt-muted">Klik bulan untuk melihat rincian kategori</span>
+          </div>
+          <div id="fin-monthly-recap" class="space-y-3"></div>
+        </section>
+
+        <!-- Detail Table with Sort & Filter -->
+        <section class="ui-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-display font-bold text-base">Detail transaksi</h2>
+            <span id="fin-table-summary" class="font-mono text-xs txt-muted">0 baris</span>
+          </div>
+
+          <!-- Filter controls -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
+            <div class="lg:col-span-4">
+              <label for="fin-search" class="sr-only">Cari transaksi</label>
+              <input id="fin-search" type="search" placeholder="Cari nama atau catatan..." oninput="FN.setFilter('search', this.value)" class="w-full min-h-[38px] rounded-xl px-3 text-xs" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="fin-type" class="sr-only">Jenis</label>
+              <select id="fin-type" onchange="FN.setFilter('type', this.value)" class="w-full min-h-[38px] rounded-xl px-2.5 text-xs">
+                <option value="ALL">Semua jenis</option>
+                <option value="income">Pemasukan</option>
+                <option value="expense">Pengeluaran</option>
+              </select>
+            </div>
+            <div class="lg:col-span-3">
+              <label for="fin-category" class="sr-only">Kategori</label>
+              <select id="fin-category" onchange="FN.setFilter('category', this.value)" class="w-full min-h-[38px] rounded-xl px-2.5 text-xs">
+                <option value="ALL">Semua kategori</option>
+              </select>
+            </div>
+            <div class="lg:col-span-2">
+              <label for="fin-status" class="sr-only">Status dana</label>
+              <select id="fin-status" onchange="FN.setFilter('status', this.value)" class="w-full min-h-[38px] rounded-xl px-2.5 text-xs">
+                <option value="ALL">Semua dana</option>
+                <option value="kas">KAS</option>
+                <option value="credit">Credit / DP</option>
+              </select>
+            </div>
+            <button type="button" onclick="FN.resetFilters()" class="lg:col-span-1 min-h-[38px] rounded-xl ui-btn-outline text-xs font-semibold">Reset</button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs min-w-[760px]">
+              <thead>
+                <tr class="border-b font-mono text-[10px] uppercase txt-muted" style="border-color: var(--border);">
+                  <th class="py-2.5 pr-3"><button type="button" data-sort="tx_date" onclick="FN.sortBy('tx_date')" class="font-semibold hover:underline">Tanggal<span class="sort-ind"></span></button></th>
+                  <th class="py-2.5 px-2"><button type="button" data-sort="title" onclick="FN.sortBy('title')" class="font-semibold hover:underline">Nama<span class="sort-ind"></span></button></th>
+                  <th class="py-2.5 px-2"><button type="button" data-sort="category" onclick="FN.sortBy('category')" class="font-semibold hover:underline">Kategori<span class="sort-ind"></span></button></th>
+                  <th class="py-2.5 px-2"><button type="button" data-sort="wallet_status" onclick="FN.sortBy('wallet_status')" class="font-semibold hover:underline">Status<span class="sort-ind"></span></button></th>
+                  <th class="py-2.5 px-2 text-right"><button type="button" data-sort="amount" onclick="FN.sortBy('amount')" class="font-semibold hover:underline">Nominal<span class="sort-ind"></span></button></th>
+                  <th class="py-2.5 pl-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="fin-tbody">
+                <tr><td colspan="6" class="py-8 text-center txt-muted">Memuat data finance...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside id="app-right" class="app-right hidden lg:block w-[280px] flex-shrink-0 border-l p-5 overflow-y-auto"></aside>
+    </div>
+  </div>
+
+  <script src="assets/core.js?v=8" defer></script>
+  <script src="assets/finance.js?v=12" defer></script>
+</body>
+</html>

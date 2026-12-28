@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COLORCODE - Masterplan 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/tailwind-config.js?v=6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/default-data.js?v=6" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css?v=7" />
+  <script>
+    try {
+      if (localStorage.getItem('colorcode_theme') !== 'light') document.documentElement.classList.add('dark');
+    } catch (e) {}
+  </script>
+</head>
+<body class="app-main min-h-[100dvh] flex flex-col items-center justify-center p-6 relative overflow-hidden">
+  <!-- Calm blurred aurora background -->
+  <div class="aurora-bg" aria-hidden="true">
+    <div class="aurora-blob aurora-blob-1"></div>
+    <div class="aurora-blob aurora-blob-2"></div>
+    <div class="aurora-blob aurora-blob-3"></div>
+  </div>
+
+  <!-- Subtle top-right theme switcher -->
+  <button id="theme-toggle" type="button" aria-label="Ganti tema gelap atau terang" class="fixed top-5 right-5 z-20 w-10 h-10 rounded-full ui-subtle flex items-center justify-center hover:opacity-85 transition">
+    <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"/></svg>
+    <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+  </button>
+
+  <main class="relative z-10 w-full max-w-md flex flex-col items-center text-center">
+    <!-- COLORCODE PNG logo (matches FigCraft 02 Login) -->
+    <img
+      src="assets/colorcode-logo.png"
+      alt="COLORCODE"
+      width="420"
+      height="195"
+      fetchpriority="high"
+      class="cc-logo-auto w-full max-w-[360px] sm:max-w-[420px] h-auto object-contain select-none"
+    />
+
+    <h1 class="mt-6 text-[15px] font-sans font-normal txt-sub">Masterplan 2027</h1>
+
+    <div id="login-error" role="alert" class="hidden mt-5 w-full rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-300"></div>
+
+    <!-- Loading state -->
+    <div id="view-loading" class="hidden mt-8 flex flex-col items-center gap-2">
+      <div class="w-6 h-6 rounded-full border-2 border-current border-t-transparent animate-spin txt-muted" aria-hidden="true"></div>
+      <p class="text-xs txt-muted">Memeriksa akun...</p>
+    </div>
+
+    <!-- Single Google Login CTA -->
+    <div id="view-signin" class="mt-8 w-full flex justify-center">
+      <button
+        id="btn-google"
+        type="button"
+        class="min-h-[52px] min-w-[264px] inline-flex items-center justify-center gap-3 rounded-xl ui-btn-primary px-6 py-3 text-sm font-semibold transition"
+      >
+        <span class="w-[22px] h-[22px] rounded-full bg-white inline-flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+          </svg>
+        </span>
+        <span>Masuk dengan Google</span>
+      </button>
+    </div>
+
+    <!-- Pending Approval State (shown only after Google login if not yet approved) -->
+    <div id="view-pending" class="hidden mt-8 w-full max-w-sm ui-card rounded-2xl p-5 space-y-4 text-left">
+      <div class="space-y-1">
+        <p class="font-display font-bold text-sm">Menunggu persetujuan Admin</p>
+        <p class="text-xs txt-sub">Akun sudah terdaftar, namun belum punya akses.</p>
+      </div>
+      <div class="ui-subtle rounded-xl p-3 flex items-center gap-3">
+        <img id="pending-avatar" src="" alt="" width="36" height="36" class="hidden w-9 h-9 rounded-full object-cover flex-shrink-0" />
+        <div id="pending-initials" class="w-9 h-9 rounded-full ui-card font-bold text-xs flex items-center justify-center flex-shrink-0">U</div>
+        <div class="min-w-0 flex-1">
+          <p id="pending-name" class="text-sm font-semibold truncate">-</p>
+          <p id="pending-email" class="text-xs font-mono txt-muted truncate">-</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-recheck" type="button" class="flex-1 min-h-[42px] rounded-xl ui-btn-primary text-xs font-semibold">Cek status</button>
+        <button id="btn-pending-logout" type="button" class="min-h-[42px] rounded-xl ui-btn-outline px-4 text-xs font-semibold">Logout</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      const cfg = window.COLORCODE_SUPABASE_CONFIG || {};
+      const ALLOWED = ['index.html', 'masterplan.html', 'activations.html', 'budget.html', 'finance.html', 'admin.html'];
+      const rawNext = new URLSearchParams(window.location.search).get('next') || 'index.html';
+      const nextTarget = ALLOWED.includes(rawNext) ? rawNext : 'index.html';
+
+      const errEl = document.getElementById('login-error');
+      const vLoad = document.getElementById('view-loading');
+      const vIn = document.getElementById('view-signin');
+      const vPend = document.getElementById('view-pending');
+      const btnG = document.getElementById('btn-google');
+      let roleCh = null;
+
+      const show = (v) => {
+        vLoad.classList.toggle('hidden', v !== 'loading');
+        vIn.classList.toggle('hidden', v !== 'signin');
+        vPend.classList.toggle('hidden', v !== 'pending');
+      };
+      const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
+      const clrErr = () => errEl.classList.add('hidden');
+
+      let fadeTimer = null;
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const root = document.documentElement;
+        root.classList.add('theme-animating');
+        const d = root.classList.toggle('dark');
+        try { localStorage.setItem('colorcode_theme', d ? 'dark' : 'light'); } catch (e) {}
+        clearTimeout(fadeTimer);
+        fadeTimer = setTimeout(() => root.classList.remove('theme-animating'), 420);
+      });
+
+      if (!cfg.url || !cfg.anonKey || typeof window.supabase === 'undefined') {
+        showErr('Supabase belum termuat. Periksa koneksi internet.');
+        return;
+      }
+      const client = window.supabase.createClient(cfg.url, cfg.anonKey);
+
+      async function getProfile(user) {
+        const { data, error } = await client.from('user_profiles').select('id,email,full_name,avatar_url,role').eq('id', user.id).maybeSingle();
+        if (error) throw new Error('Jalankan supabase_setup.sql di Supabase SQL Editor dulu.');
+        if (data) return data;
+        const { data: ins, error: iErr } = await client.from('user_profiles').insert({
+          id: user.id,
+          email: user.email || '',
+          full_name: user.user_metadata?.full_name || user.user_metadata?.name || (user.email || '').split('@')[0],
+          avatar_url: user.user_metadata?.avatar_url || user.user_metadata?.picture || '',
+          role: 'pending',
+        }).select('id,email,full_name,avatar_url,role').single();
+        if (iErr) throw new Error(iErr.message);
+        return ins;
+      }
+
+      function renderPending(p) {
+        document.getElementById('pending-name').textContent = p.full_name || p.email || 'Akun';
+        document.getElementById('pending-email').textContent = p.email || '-';
+        const av = document.getElementById('pending-avatar'), init = document.getElementById('pending-initials');
+        if (p.avatar_url) { av.src = p.avatar_url; av.classList.remove('hidden'); init.classList.add('hidden'); }
+        else { init.textContent = (p.full_name || p.email || 'U').charAt(0).toUpperCase(); init.classList.remove('hidden'); av.classList.add('hidden'); }
+        show('pending');
+      }
+
+      async function check() {
+        clrErr(); show('loading');
+        try {
+          const { data } = await client.auth.getSession();
+          const user = data?.session?.user;
+          if (!user) { show('signin'); return; }
+          const prof = await getProfile(user);
+          if (prof.role === 'admin' || prof.role === 'viewer') { window.location.replace(nextTarget); return; }
+          renderPending(prof);
+          if (roleCh) { try { client.removeChannel(roleCh); } catch (e) {} }
+          roleCh = client.channel('p_' + user.id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_profiles', filter: 'id=eq.' + user.id }, (ch) => {
+            if (ch.new?.role === 'admin' || ch.new?.role === 'viewer') window.location.replace(nextTarget);
+          }).subscribe();
+        } catch (err) { showErr(err.message || 'Gagal memeriksa akun.'); show('signin'); }
+      }
+
+      check();
+
+      btnG.addEventListener('click', async () => {
+        clrErr(); btnG.disabled = true;
+        const { error } = await client.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + window.location.pathname + '?next=' + encodeURIComponent(nextTarget), queryParams: { prompt: 'select_account' } },
+        });
+        if (error) { showErr('Google login gagal: ' + error.message); btnG.disabled = false; }
+      });
+
+      document.getElementById('btn-recheck').addEventListener('click', check);
+      document.getElementById('btn-pending-logout').addEventListener('click', async () => {
+        if (roleCh) { try { client.removeChannel(roleCh); } catch (e) {} }
+        await client.auth.signOut();
+        clrErr(); show('signin');
+      });
+    });
+  </script>
+</body>
+</html>

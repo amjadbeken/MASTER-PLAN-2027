@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Plan - COLORCODE 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/tailwind-config.js?v=5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/default-data.js?v=5" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css?v=7" />
+</head>
+<body data-page="masterplan" class="app-outer has-app-shell">
+  <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-6">
+    <p class="text-xs font-mono txt-muted">Memeriksa akun...</p>
+  </div>
+
+  <div id="app-wrapper" class="hidden max-w-[1440px] mx-auto p-0 sm:p-4 lg:p-5">
+    <div class="app-shell sm:rounded-3xl overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-2.5rem)] shadow-xl">
+      <header id="mobile-header"></header>
+      <aside id="app-sidebar"></aside>
+
+      <main class="app-main flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="font-display text-2xl font-bold">Master Plan 2027</h1>
+          <button type="button" onclick="PG.openMilestoneModal()" class="edit-only min-h-[42px] rounded-xl ui-btn-primary px-4 text-xs font-semibold no-print">+ Tambah milestone</button>
+        </div>
+
+        <div id="quarter-selector" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="rm-search" class="sr-only">Cari milestone</label>
+          <input id="rm-search" type="search" placeholder="Cari milestone atau PIC..." oninput="PG.setRoadmapSearch(this.value)" class="flex-1 min-w-[180px] min-h-[40px] rounded-xl px-3.5 text-xs" />
+          <label for="rm-track" class="sr-only">Filter divisi</label>
+          <select id="rm-track" onchange="PG.setRoadmapTrack(this.value)" class="min-h-[40px] rounded-xl px-3 text-xs font-medium">
+            <option value="ALL">Semua divisi</option>
+            <option value="Musik & Rilisan">Musik &amp; Rilisan</option>
+            <option value="Panggung & Tur">Panggung &amp; Tur</option>
+            <option value="Konten & Digital">Konten &amp; Digital</option>
+            <option value="Merch & IP">Merch &amp; IP</option>
+            <option value="PR & Sponsorship">PR &amp; Sponsorship</option>
+          </select>
+        </div>
+
+        <div id="roadmap-board"></div>
+      </main>
+
+      <aside id="app-right" class="app-right hidden lg:block w-[280px] flex-shrink-0 border-l p-5 overflow-y-auto"></aside>
+    </div>
+  </div>
+
+  <script src="assets/core.js?v=8" defer></script>
+  <script src="assets/pages.js?v=6" defer></script>
+</body>
+</html>

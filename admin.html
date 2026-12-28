@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - COLORCODE 2027</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/tailwind-config.js?v=5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="assets/default-data.js?v=5" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/app.css?v=7" />
+</head>
+<body data-page="admin" class="app-outer has-app-shell">
+  <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-6">
+    <p class="text-xs font-mono txt-muted">Memeriksa akses Admin...</p>
+  </div>
+
+  <div id="app-wrapper" class="hidden max-w-[1440px] mx-auto p-0 sm:p-4 lg:p-5">
+    <div class="app-shell sm:rounded-3xl overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-2.5rem)] shadow-xl">
+      <header id="mobile-header"></header>
+      <aside id="app-sidebar"></aside>
+
+      <main class="app-main flex-1 min-w-0 p-4 sm:p-6 space-y-5">
+        <h1 class="font-display text-2xl font-bold">Panel Admin</h1>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Pending</p><p id="adm-pending" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Viewer</p><p id="adm-viewer" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Admin</p><p id="adm-admin" class="font-display font-bold text-2xl mt-1">0</p></div>
+          <div class="ui-card rounded-2xl p-4"><p class="text-xs txt-muted">Total</p><p id="adm-total" class="font-display font-bold text-2xl mt-1">0</p></div>
+        </div>
+
+        <section class="ui-card rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-admfilter="ALL" onclick="PG.setAdminFilter('ALL')" class="adm-filter-btn">Semua</button>
+            <button type="button" data-admfilter="pending" onclick="PG.setAdminFilter('pending')" class="adm-filter-btn">Pending</button>
+            <button type="button" data-admfilter="viewer" onclick="PG.setAdminFilter('viewer')" class="adm-filter-btn">Viewer</button>
+            <button type="button" data-admfilter="admin" onclick="PG.setAdminFilter('admin')" class="adm-filter-btn">Admin</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs min-w-[540px]">
+              <thead>
+                <tr class="border-b font-mono text-[10px] uppercase txt-muted" style="border-color: var(--border);">
+                  <th class="py-2 pr-3">Akun</th>
+                  <th class="py-2 px-2">Role</th>
+                  <th class="py-2 pl-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody">
+                <tr><td colspan="3" class="py-8 text-center txt-muted">Memuat pengguna...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside id="app-right" class="app-right hidden lg:block w-[280px] flex-shrink-0 border-l p-5 overflow-y-auto"></aside>
+    </div>
+  </div>
+
+  <script src="assets/core.js?v=8" defer></script>
+  <script src="assets/pages.js?v=5" defer></script>
+</body>
+</html>
