@@ -34,36 +34,74 @@
   // =========================================================================
   // 01. RINGKASAN (index.html) - 3-Column Reference Layout
   // =========================================================================
+  function rpShort(n) {
+    const num = Number(n) || 0;
+    const sign = num < 0 ? '-' : '';
+    return sign + 'Rp ' + Math.abs(Math.round(num)).toLocaleString('id-ID');
+  }
+
+  async function loadOverviewFinance() {
+    const client = CC.getClient();
+    const kasEl = document.getElementById('ov-fin-kas');
+    const credEl = document.getElementById('ov-fin-credit');
+    const totEl = document.getElementById('ov-fin-total');
+    if (!client || !kasEl) return;
+    const { data, error } = await client.from('finance_transactions').select('tx_type, wallet_status, amount');
+    if (error || !data) {
+      kasEl.textContent = 'Belum aktif';
+      credEl.textContent = '-';
+      totEl.textContent = '-';
+      return;
+    }
+    const incKas = data.filter((t) => t.tx_type === 'income' && t.wallet_status === 'kas').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const incCredit = data.filter((t) => t.tx_type === 'income' && t.wallet_status === 'credit').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const expTotal = data.filter((t) => t.tx_type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const saldoKas = incKas - expTotal;
+    kasEl.textContent = rpShort(saldoKas);
+    credEl.textContent = rpShort(incCredit);
+    totEl.textContent = rpShort(saldoKas + incCredit);
+  }
+
   function renderOverview() {
     const st = S();
-    const totalRev = st.budget.revenues.reduce((a, r) => a + Number(r.amount || 0), 0);
-    const totalExp = st.budget.expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
-    const net = totalRev - totalExp;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const upcomingSchedules = (st.schedules || [])
+      .filter((s) => s.status !== 'Batal' && s.status !== 'Selesai' && (!s.date || s.date >= todayIso))
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const nextShow = upcomingSchedules.find((s) => (s.category || '').toLowerCase() === 'panggungan') || upcomingSchedules[0];
 
     // Hero card
     document.getElementById('hero-title').textContent = st.meta.headline;
     document.getElementById('hero-desc').textContent = st.meta.subtitle;
-    document.getElementById('hero-anchor').textContent = `${st.meta.anchorTitle}, ${st.meta.anchorDate}`;
+    document.getElementById('hero-anchor').textContent = nextShow
+      ? `Terdekat: ${nextShow.title} (${nextShow.date}${nextShow.location ? ', ' + nextShow.location : ''})`
+      : `${st.meta.anchorTitle}, ${st.meta.anchorDate}`;
 
-    // 3 Platform Cards (Spotify, Instagram, YouTube) - reference 3-card row
+    // 4 Platform Cards (Spotify, Instagram, YouTube, TikTok)
     const platCards = [
       {
         id: 'spotify',
-        metric: `${fmt(st.kpis.find((k) => k.id === 'spotify_ml')?.baseline ?? 0)}K`,
+        metric: `${fmt(st.kpis.find((k) => k.id === 'spotify_ml')?.current ?? st.kpis.find((k) => k.id === 'spotify_ml')?.baseline ?? 0)}K`,
         unitLabel: 'monthly listeners',
-        sub: `${fmt(st.kpis.find((k) => k.id === 'spotify_fol')?.baseline ?? 0)}K followers`,
+        sub: `${fmt(st.kpis.find((k) => k.id === 'spotify_fol')?.current ?? st.kpis.find((k) => k.id === 'spotify_fol')?.baseline ?? 0)}K followers`,
       },
       {
         id: 'instagram',
-        metric: `${fmt(st.kpis.find((k) => k.id === 'ig_followers')?.baseline ?? 0)}K`,
+        metric: `${fmt(st.kpis.find((k) => k.id === 'ig_followers')?.current ?? st.kpis.find((k) => k.id === 'ig_followers')?.baseline ?? 0)}K`,
         unitLabel: 'followers',
         sub: st.platforms?.instagram?.handle || '@colorrrcode',
       },
       {
         id: 'youtube',
-        metric: `${fmt(st.kpis.find((k) => k.id === 'yt_views')?.baseline ?? 0)}M`,
+        metric: `${fmt(st.kpis.find((k) => k.id === 'yt_views')?.current ?? st.kpis.find((k) => k.id === 'yt_views')?.baseline ?? 0)}M`,
         unitLabel: 'views',
-        sub: `${fmt(st.kpis.find((k) => k.id === 'yt_subs')?.baseline ?? 0)}K subscribers`,
+        sub: `${fmt(st.kpis.find((k) => k.id === 'yt_subs')?.current ?? st.kpis.find((k) => k.id === 'yt_subs')?.baseline ?? 0)}K subscribers`,
+      },
+      {
+        id: 'tiktok',
+        metric: `${fmt(st.kpis.find((k) => k.id === 'tiktok_followers')?.current ?? st.kpis.find((k) => k.id === 'tiktok_followers')?.baseline ?? 0)}K`,
+        unitLabel: 'followers',
+        sub: st.platforms?.tiktok?.handle || '@colorcode',
       },
     ];
 
@@ -84,7 +122,7 @@
           </div>
           <div>
             <p class="font-display font-bold text-2xl tabular-nums">${esc(c.metric)}</p>
-            <p class="text-xs txt-muted">${esc(c.unitLabel)} (Des 2026)</p>
+            <p class="text-xs txt-muted">${esc(c.unitLabel)}</p>
           </div>
           <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="min-h-[40px] w-full inline-flex items-center justify-center gap-2 rounded-xl ui-btn-outline text-xs font-semibold transition">
             <span>Buka ${esc(p.name)}</span>
@@ -92,42 +130,41 @@
         </article>`;
     }).join('');
 
-    // Bottom split row: Left Budget card + Right Schedule rows (reference style)
-    document.getElementById('ov-rev').textContent = `Rp ${fmt(totalRev, 0)} Jt`;
-    document.getElementById('ov-exp').textContent = `Rp ${fmt(totalExp, 0)} Jt`;
-    document.getElementById('ov-net').textContent = `Rp ${fmt(net, 0)} Jt`;
+    // Render live Finance snapshot
+    loadOverviewFinance();
 
-    const topSchedule = st.roadmap.slice(0, 4);
-    document.getElementById('ov-schedule-list').innerHTML = topSchedule.map((m) => `
+    // Upcoming schedule list
+    renderOverviewScheduleRows(upcomingSchedules.slice(0, 5));
+  }
+
+  function renderOverviewScheduleRows(list) {
+    const el = document.getElementById('ov-schedule-list');
+    const countEl = document.getElementById('ov-schedule-count');
+    if (countEl) countEl.textContent = list.length ? `${list.length} agenda` : '';
+    if (!el) return;
+    if (!list.length) {
+      el.innerHTML = `<p class="text-xs txt-muted py-6 text-center">Belum ada agenda terjadwal.</p>`;
+      return;
+    }
+    el.innerHTML = list.map((s) => `
       <div class="flex items-center justify-between gap-3 py-2.5 border-b last:border-b-0" style="border-color: var(--border);">
         <div class="min-w-0">
-          <p class="text-sm font-semibold truncate">${esc(m.title)}</p>
-          <p class="text-xs txt-muted truncate">${esc(m.month || m.quarter)} 2027, ${esc(m.track)}</p>
+          <p class="text-sm font-semibold truncate">${esc(s.title)}</p>
+          <p class="text-xs txt-muted truncate">${esc(s.date || '-')}${s.time ? ' ' + esc(s.time) : ''} | ${esc(s.category || 'Agenda')}${s.location ? ' | ' + esc(s.location) : ''}</p>
         </div>
         <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="hidden sm:inline-flex">${statusPill(m.status)}</span>
-          <a href="masterplan.html?q=${encodeURIComponent(m.quarter)}" class="min-h-[36px] inline-flex items-center rounded-xl ui-btn-outline px-3 text-xs font-semibold">Lihat</a>
+          ${statusPill(s.status || 'Terjadwal')}
         </div>
       </div>`).join('');
   }
 
   function handleOverviewSearch(val) {
     const q = (val || '').trim().toLowerCase();
-    const list = S().roadmap.filter((m) => !q || `${m.title} ${m.owner} ${m.month} ${m.track}`.toLowerCase().includes(q)).slice(0, 5);
-    const el = document.getElementById('ov-schedule-list');
-    if (!el) return;
-    if (!list.length) {
-      el.innerHTML = `<p class="text-xs txt-muted py-4">Tidak ada jadwal yang cocok dengan "${esc(val)}".</p>`;
-      return;
-    }
-    el.innerHTML = list.map((m) => `
-      <div class="flex items-center justify-between gap-3 py-2.5 border-b last:border-b-0" style="border-color: var(--border);">
-        <div class="min-w-0">
-          <p class="text-sm font-semibold truncate">${esc(m.title)}</p>
-          <p class="text-xs txt-muted truncate">${esc(m.month || m.quarter)} 2027, ${esc(m.track)}</p>
-        </div>
-        <a href="masterplan.html?q=${encodeURIComponent(m.quarter)}" class="min-h-[36px] inline-flex items-center rounded-xl ui-btn-outline px-3 text-xs font-semibold flex-shrink-0">Lihat</a>
-      </div>`).join('');
+    const list = (S().schedules || [])
+      .filter((s) => !q || `${s.title} ${s.category} ${s.location} ${s.pic || ''} ${s.date || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
+      .slice(0, 6);
+    renderOverviewScheduleRows(list);
   }
 
   function openMetaModal() {
@@ -193,13 +230,22 @@
   function savePlatform(e, pid) {
     e.preventDefault();
     const st = S();
+    const handle = document.getElementById('pl-handle').value.trim();
+    const url = document.getElementById('pl-url').value.trim();
     st.platforms = st.platforms || {};
     st.platforms[pid] = {
       ...(st.platforms[pid] || {}),
-      handle: document.getElementById('pl-handle').value.trim(),
-      url: document.getElementById('pl-url').value.trim(),
+      handle,
+      url,
     };
     CC.saveState(`Edit link ${pid}`);
+    if (CC.hasKpiTable() && CC.getClient()) {
+      CC.getClient()
+        .from('platform_kpis')
+        .update({ platform_handle: handle, platform_url: url, updated_at: new Date().toISOString(), updated_by: CC.getUser()?.email || '' })
+        .eq('platform_id', pid)
+        .then(() => {});
+    }
     const page = document.body.dataset.page;
     if (page === 'overview') renderOverview();
     if (page === 'budget') renderBudgetAndKpi();
@@ -537,38 +583,18 @@
   }
 
   // =========================================================================
-  // 04. ANGGARAN & KPI (budget.html)
+  // 04. KPI SCORECARD (budget.html) - Anggaran removed
   // =========================================================================
-  function renderBudgetStats() {
-    const st = S();
-    const exp = st.budget.expenses.reduce((a, e) => a + Number(e.amount || 0), 0);
-    const rev = st.budget.revenues.reduce((a, r) => a + Number(r.amount || 0), 0);
-    const net = rev - exp;
-    document.getElementById('sum-rev').textContent = `Rp ${fmt(rev, 0)} Jt`;
-    document.getElementById('sum-exp').textContent = `Rp ${fmt(exp, 0)} Jt`;
-    document.getElementById('sum-net').textContent = `Rp ${fmt(net, 0)} Jt`;
-    document.getElementById('total-expense-badge').textContent = `Rp ${fmt(exp, 0)} Jt`;
-    document.getElementById('total-revenue-badge').textContent = `Rp ${fmt(rev, 0)} Jt`;
-  }
-
   function renderBudgetAndKpi() {
-    renderBudgetStats();
     const st = S();
     const dis = canEdit() ? '' : 'disabled';
-    const build = (group) => st.budget[group].map((it, i) => `
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-medium truncate">${esc(it.label)}</span>
-          <div class="flex items-center gap-1 flex-shrink-0">
-            <span class="font-mono txt-muted">Rp</span>
-            <input ${dis} type="number" min="0" step="any" value="${it.amount}" aria-label="${esc(it.label)}" oninput="PG.updateBudget('${group}', ${i}, this.value, 'input')" class="w-16 rounded-lg px-2 py-1 font-mono text-xs text-right" />
-            <span class="font-mono txt-muted">Jt</span>
-          </div>
-        </div>
-        <input ${dis} type="range" min="0" max="${Math.max(it.max || 400, it.amount || 0)}" step="5" value="${it.amount}" aria-label="Slider ${esc(it.label)}" oninput="PG.updateBudget('${group}', ${i}, this.value, 'slider')" class="w-full" />
-      </div>`).join('');
-    document.getElementById('expense-editor-list').innerHTML = build('expenses');
-    document.getElementById('revenue-editor-list').innerHTML = build('revenues');
+    const updEl = document.getElementById('kpi-updated-label');
+    if (updEl) {
+      const ts = st._meta?.updatedAt ? new Date(st._meta.updatedAt) : null;
+      updEl.textContent = ts && !isNaN(ts.getTime())
+        ? `Update terakhir: ${ts.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} ${ts.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+        : '-';
+    }
 
     document.getElementById('kpi-table-body').innerHTML = st.kpis.map((k, idx) => {
       const pct = k.target > 0 ? Math.min(100, Math.round((k.current / k.target) * 100)) : 0;
@@ -599,22 +625,6 @@
         </tr>`;
     }).join('');
   }
-  function updateBudget(group, idx, val, src) {
-    if (!CC.requireAdmin(false)) return;
-    const num = Math.max(0, Number(val) || 0);
-    S().budget[group][idx].amount = num;
-    const id = group === 'expenses' ? 'expense-editor-list' : 'revenue-editor-list';
-    if (src === 'slider') {
-      const inp = document.querySelectorAll(`#${id} input[type="number"]`)[idx];
-      if (inp) inp.value = num;
-    } else {
-      const rng = document.querySelectorAll(`#${id} input[type="range"]`)[idx];
-      if (rng) { if (num > Number(rng.max)) rng.max = num; rng.value = num; }
-    }
-    renderBudgetStats();
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => CC.saveState('Update anggaran'), 250);
-  }
   function updateKpi(idx, field, val) {
     if (!CC.requireAdmin(false)) return;
     const k = S().kpis[idx];
@@ -625,7 +635,27 @@
     if (bar) bar.style.width = `${pct}%`;
     if (txt) txt.textContent = `${pct}%`;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => CC.saveState('Update KPI'), 250);
+    debounceTimer = setTimeout(() => {
+      CC.saveState('Update KPI');
+      if (CC.hasKpiTable() && CC.getClient()) {
+        const p = k.platformId ? CC.getPlatform(k.platformId) : null;
+        CC.getClient().from('platform_kpis').upsert({
+          id: k.id,
+          platform_id: k.platformId || '',
+          label: k.label,
+          source: k.source || '',
+          unit: k.unit || '',
+          baseline: Number(k.baseline) || 0,
+          target: Number(k.target) || 0,
+          current_value: Number(k.current) || 0,
+          platform_handle: p?.handle || '',
+          platform_url: p?.url || '',
+          sort_order: Number(k.sortOrder) || (idx + 1),
+          updated_at: new Date().toISOString(),
+          updated_by: CC.getUser()?.email || '',
+        }, { onConflict: 'id' }).then(() => {});
+      }
+    }, 250);
   }
 
   // =========================================================================
@@ -712,7 +742,7 @@
     setActivationFilter: (c) => { activationFilter = c; renderActivations(); },
     setActivationSearch: (v) => { activationSearch = v; renderActivations(); },
     openActivationDetail, toggleCheck, deleteCheck, addCheck, openActivationModal, saveActivation, deleteActivation,
-    updateBudget, updateKpi,
+    updateKpi,
     setAdminFilter: (f) => { adminFilter = f; drawAdminTable(); },
     setUserRole,
   };

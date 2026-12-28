@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KPI Scorecard - COLORCODE 2027</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="assets/tailwind-config.js?v=9"></script>
+  <script src="assets/tailwind-config.js?v=11"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="assets/default-data.js?v=9" defer></script>
+  <script src="assets/default-data.js?v=11" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="assets/app.css?v=9" />
+  <link rel="stylesheet" href="assets/app.css?v=11" />
 </head>
 <body data-page="budget" class="app-outer has-app-shell">
   <div id="auth-gate-screen" class="min-h-screen flex items-center justify-center p-6">
-    <p class="text-xs font-mono txt-muted">Loading...</p>
+    <p id="auth-gate-msg" class="text-xs font-mono txt-muted">Loading...</p>
   </div>
 
   <div id="app-wrapper" class="hidden max-w-[1440px] mx-auto p-0 sm:p-4 lg:p-5">
@@ -27,7 +27,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="font-display text-2xl font-bold">KPI Scorecard</h1>
-            <p class="text-xs txt-muted mt-0.5">Tersinkron lewat Supabase cloud. Untuk penarikan otomatis dari API Spotify/IG/YT/TikTok, diperlukan API key resmi di server backend.</p>
+            <p class="text-xs txt-muted mt-0.5">Tersinkron lewat Supabase. Angka platform diupdate manual oleh Admin (penarikan otomatis API eksternal butuh API key server).</p>
           </div>
           <div class="flex flex-wrap gap-1.5 edit-only no-print">
             <button type="button" onclick="PG.openPlatformModal('spotify')" class="ui-btn-outline rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Edit Spotify</button>
@@ -64,7 +64,16 @@
     </div>
   </div>
 
-  <script src="assets/core.js?v=10" defer></script>
-  <script src="assets/pages.js?v=9" defer></script>
+  <script src="assets/core.js?v=11" defer></script>
+  <script src="assets/pages.js?v=11" defer></script>
+  <script>
+    setTimeout(function () {
+      var g = document.getElementById('auth-gate-screen');
+      var m = document.getElementById('auth-gate-msg');
+      if (g && !g.classList.contains('hidden') && m) {
+        m.textContent = 'Gagal memuat halaman. Pastikan folder assets/ ikut ter-upload dan coba refresh.';
+      }
+    }, 9000);
+  </script>
 </body>
 </html>

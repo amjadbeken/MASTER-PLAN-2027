@@ -5,14 +5,14 @@ window.COLORCODE_SUPABASE_CONFIG = {
 
 window.COLORCODE_DEFAULT_STATE = {
   "_meta": {
-    "schemaVersion": 4,
+    "schemaVersion": 5,
     "revision": 1,
-    "updatedAt": "2026-12-28T16:45:00+07:00",
-    "note": "Initial clean data"
+    "updatedAt": "2026-12-28T18:25:00+07:00",
+    "note": "Schedule, TikTok KPI, and connected Overview"
   },
   "meta": {
     "headline": "COLORCODE 2027",
-    "subtitle": "Jadwal rilis, panggung, aktivasi, dan anggaran band untuk tahun 2027.",
+    "subtitle": "Jadwal rilis, panggung, aktivasi, KPI, dan keuangan band untuk tahun 2027.",
     "anchorTitle": "The Sounds Project Vol. 10",
     "anchorDate": "6-8 Agustus 2027, Ancol Jakarta",
     "anchorIsoDate": "2027-08-06"
@@ -35,6 +35,12 @@ window.COLORCODE_DEFAULT_STATE = {
       "name": "YouTube",
       "handle": "COLORCODE",
       "url": "https://www.youtube.com/results?search_query=COLORCODE+band+yogyakarta"
+    },
+    "tiktok": {
+      "id": "tiktok",
+      "name": "TikTok",
+      "handle": "@colorcode",
+      "url": "https://www.tiktok.com/"
     }
   },
   "kpis": [
@@ -89,6 +95,16 @@ window.COLORCODE_DEFAULT_STATE = {
       "current": 19.5
     },
     {
+      "id": "tiktok_followers",
+      "platformId": "tiktok",
+      "label": "TikTok Followers",
+      "source": "Isi angka aktual",
+      "unit": "K",
+      "baseline": 0,
+      "target": 50,
+      "current": 0
+    },
+    {
       "id": "live_shows",
       "platformId": "",
       "label": "Jumlah Panggung 2027",
@@ -97,6 +113,19 @@ window.COLORCODE_DEFAULT_STATE = {
       "baseline": 18,
       "target": 36,
       "current": 1
+    }
+  ],
+  "schedules": [
+    {
+      "id": "sch_tsp10",
+      "title": "The Sounds Project Vol. 10",
+      "category": "Panggungan",
+      "date": "2027-08-06",
+      "time": "19:00",
+      "location": "Ecovention Ancol, Jakarta",
+      "status": "Terkonfirmasi",
+      "pic": "All Crew & Mgmt",
+      "notes": "Panggung festival nasional utama (6-8 Agustus 2027)."
     }
   ],
   "roadmap": [

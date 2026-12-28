@@ -12,9 +12,10 @@
 
   const PAGES = [
     { id: 'overview', file: 'index.html', label: 'Ringkasan', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>' },
-    { id: 'masterplan', file: 'masterplan.html', label: 'Master Plan', icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>' },
+    { id: 'schedule', file: 'schedule.html', label: 'Schedule', icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>' },
+    { id: 'masterplan', file: 'masterplan.html', label: 'Master Plan', icon: '<path d="M3 6h18M3 12h12M3 18h8"/><circle cx="19" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>' },
     { id: 'activations', file: 'activations.html', label: 'Aktivasi', icon: '<path d="M4 7h16M4 12h16M4 17h10"/>' },
-    { id: 'budget', file: 'budget.html', label: 'Anggaran & KPI', icon: '<path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/>' },
+    { id: 'budget', file: 'budget.html', label: 'KPI Scorecard', icon: '<path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/>' },
     { id: 'finance', file: 'finance.html', label: 'Finance', icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>' },
   ];
   const ADMIN_PAGE = { id: 'admin', file: 'admin.html', label: 'Admin', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M16 11h5M18.5 8.5v5"/>' };
@@ -24,10 +25,12 @@
 
   const STATUS_CLASS = {
     'Terkonfirmasi': 'st-badge st-terkonfirmasi',
+    'Terjadwal': 'st-badge st-dalam-rencana',
     'Dalam Rencana': 'st-badge st-dalam-rencana',
     'Berjalan': 'st-badge st-berjalan',
     'Butuh Approval': 'st-badge st-butuh-approval',
     'Selesai': 'st-badge st-selesai',
+    'Batal': 'st-badge st-butuh-approval',
   };
 
   const TRACK_LIST = ['Musik & Rilisan', 'Panggung & Tur', 'Konten & Digital', 'Merch & IP', 'PR & Sponsorship'];
@@ -49,6 +52,11 @@
       color: '#FF0000',
       svg: '<svg viewBox="0 0 24 24" class="w-5 h-5 flex-shrink-0" fill="#FF0000" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
     },
+    tiktok: {
+      name: 'TikTok',
+      color: '#25F4EE',
+      svg: '<svg viewBox="0 0 24 24" class="w-5 h-5 flex-shrink-0" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg>',
+    },
   };
 
   let state = deepClone(window.COLORCODE_DEFAULT_STATE || {});
@@ -57,6 +65,10 @@
   let userProfile = null;
   let supabaseChannel = null;
   let roleChannel = null;
+  let scheduleTableChannel = null;
+  let kpiTableChannel = null;
+  let scheduleTableReady = false;
+  let kpiTableReady = false;
   let cloudTimer = null;
   let pendingWrite = false;
   let lastSavedTime = null;
@@ -106,9 +118,16 @@
     const def = getDefaultState();
     if (!raw || typeof raw !== 'object') return def;
     const defaultMonth = { Q1: 'Jan', Q2: 'Apr', Q3: 'Jul', Q4: 'Okt' };
+    const mergedKpis = (Array.isArray(raw.kpis) ? raw.kpis : def.kpis).map((k) => {
+      const dk = (def.kpis || []).find((x) => x.id === k.id);
+      return { ...k, platformId: k.platformId || dk?.platformId || '' };
+    });
+    (def.kpis || []).forEach((dk) => {
+      if (!mergedKpis.some((k) => k.id === dk.id)) mergedKpis.push(deepClone(dk));
+    });
     return {
       _meta: {
-        schemaVersion: 4,
+        schemaVersion: 5,
         revision: Number(raw._meta?.revision) || 1,
         updatedAt: raw._meta?.updatedAt || new Date(0).toISOString(),
         note: raw._meta?.note || '',
@@ -118,11 +137,10 @@
         spotify: { ...(def.platforms?.spotify || {}), ...(raw.platforms?.spotify || {}) },
         instagram: { ...(def.platforms?.instagram || {}), ...(raw.platforms?.instagram || {}) },
         youtube: { ...(def.platforms?.youtube || {}), ...(raw.platforms?.youtube || {}) },
+        tiktok: { ...(def.platforms?.tiktok || {}), ...(raw.platforms?.tiktok || {}) },
       },
-      kpis: (Array.isArray(raw.kpis) ? raw.kpis : def.kpis).map((k) => {
-        const dk = (def.kpis || []).find((x) => x.id === k.id);
-        return { ...k, platformId: k.platformId || dk?.platformId || '' };
-      }),
+      kpis: mergedKpis,
+      schedules: Array.isArray(raw.schedules) ? raw.schedules : (def.schedules || []),
       roadmap: (Array.isArray(raw.roadmap) ? raw.roadmap : def.roadmap).map((m) => ({
         ...m,
         month: m.month || defaultMonth[m.quarter] || 'Jan',
@@ -271,13 +289,25 @@
       ? `<img src="${esc(userProfile.avatar_url)}" alt="${esc(userName)}" width="36" height="36" class="w-9 h-9 rounded-full object-cover flex-shrink-0" />`
       : `<div class="w-9 h-9 rounded-full ui-subtle font-bold text-xs flex items-center justify-center flex-shrink-0">${esc(userName.charAt(0).toUpperCase())}</div>`;
 
-    let countdownText = state.meta.anchorDate || 'Agustus 2027';
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const allSchedules = Array.isArray(state.schedules) ? state.schedules : [];
+    const upcomingSchedules = allSchedules
+      .filter((s) => s.status !== 'Batal' && s.status !== 'Selesai' && (!s.date || s.date >= todayIso))
+      .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const nextAgenda = upcomingSchedules.slice(0, 4);
+    const nextShow = upcomingSchedules.find((s) => (s.category || '').toLowerCase() === 'panggungan') || upcomingSchedules[0];
+
+    const anchorTitle = nextShow ? nextShow.title : state.meta.anchorTitle;
+    const anchorDate = nextShow ? `${nextShow.date}${nextShow.location ? ', ' + nextShow.location : ''}` : state.meta.anchorDate;
+    const anchorIso = nextShow?.date || state.meta.anchorIsoDate;
+
+    let countdownText = anchorDate || 'Agustus 2027';
     try {
-      const days = Math.ceil((new Date(state.meta.anchorIsoDate + 'T00:00:00+07:00').getTime() - Date.now()) / 86400000);
-      if (days > 0) countdownText = `H-${days} menuju show`;
+      const days = Math.ceil((new Date(anchorIso + 'T00:00:00+07:00').getTime() - Date.now()) / 86400000);
+      if (days > 0) countdownText = `H-${days} menuju agenda`;
+      else if (days === 0) countdownText = 'Hari ini';
     } catch (e) {}
 
-    const upcoming = (state.roadmap || []).slice(0, 4);
     const activeActs = (state.activations || []).slice(0, 3);
 
     right.innerHTML = `
@@ -319,8 +349,8 @@
       <!-- Anchor Event Card -->
       <div class="ui-subtle rounded-2xl p-4 space-y-1.5 mb-5">
         <p class="text-[11px] font-medium txt-muted">Jadwal Utama</p>
-        <p class="font-display font-bold text-sm">${esc(state.meta.anchorTitle)}</p>
-        <p class="text-xs txt-sub">${esc(state.meta.anchorDate)}</p>
+        <p class="font-display font-bold text-sm">${esc(anchorTitle)}</p>
+        <p class="text-xs txt-sub">${esc(anchorDate)}</p>
         <p class="font-mono text-xs pt-1" style="color: var(--text-main);">${esc(countdownText)}</p>
       </div>
 
@@ -330,21 +360,24 @@
         <p class="opacity-90 mt-0.5">Buka Panel Admin</p>
       </a>` : ''}
 
-      <!-- Agenda List -->
+      <!-- Agenda List (connected to Schedule) -->
       <div class="space-y-3 mb-6">
         <div class="flex items-center justify-between">
           <h3 class="font-display font-bold text-sm">Agenda Terdekat</h3>
-          <a href="masterplan.html" class="text-[11px] txt-muted hover:underline">Semua</a>
+          <a href="schedule.html" class="text-[11px] txt-muted hover:underline">Schedule</a>
         </div>
         <div class="space-y-2.5">
-          ${upcoming.map((m) => `
-            <a href="masterplan.html" class="flex items-start justify-between gap-2 rounded-xl px-2.5 py-2 hover:opacity-80 transition ui-card">
-              <div class="min-w-0">
-                <p class="text-xs font-semibold truncate">${esc(m.title)}</p>
-                <p class="text-[11px] txt-muted truncate">${esc(m.month || m.quarter)} 2027, ${esc(m.owner)}</p>
-              </div>
-              <span class="text-[10px] font-mono txt-muted flex-shrink-0 pt-0.5">${esc(m.month || m.quarter)}</span>
-            </a>`).join('')}
+          ${nextAgenda.length
+            ? nextAgenda.map((s) => `
+              <a href="schedule.html" class="flex items-start justify-between gap-2 rounded-xl px-2.5 py-2 hover:opacity-80 transition ui-card">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold truncate">${esc(s.title)}</p>
+                  <p class="text-[11px] txt-muted truncate">${esc(s.category || 'Agenda')}${s.location ? ', ' + esc(s.location) : ''}</p>
+                </div>
+                <span class="text-[10px] font-mono txt-muted flex-shrink-0 pt-0.5">${esc(String(s.date || '').slice(5))}</span>
+              </a>`).join('')
+            : `<p class="text-xs txt-muted px-1">Belum ada agenda mendatang.</p>`
+          }
         </div>
       </div>
 
@@ -423,7 +456,7 @@
         const active = p.id === currentPageId;
         return `<a href="${p.file}" ${active ? 'aria-current="page"' : ''} class="flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium ${active ? 'txt-main font-bold' : 'txt-muted'}">
           <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">${p.icon}</svg>
-          <span class="truncate max-w-[68px]">${esc(p.label === 'Anggaran & KPI' ? 'KPI' : p.label)}</span>
+          <span class="truncate max-w-[68px]">${esc(p.label === 'KPI Scorecard' ? 'KPI' : p.label)}</span>
         </a>`;
       }).join('');
       document.body.appendChild(mnav);
@@ -468,9 +501,95 @@
     themeFadeTimer = setTimeout(() => root.classList.remove('theme-animating'), 420);
   }
 
+  async function syncSchedulesFromDb() {
+    if (!supabaseClient || !supabaseUser) return false;
+    try {
+      const { data, error } = await supabaseClient
+        .from('schedules')
+        .select('id, title, category, event_date, event_time, location, status, pic, notes')
+        .order('event_date', { ascending: true });
+      if (error) { scheduleTableReady = false; return false; }
+      scheduleTableReady = true;
+      state.schedules = (data || []).map((r) => ({
+        id: r.id,
+        title: r.title || '',
+        category: r.category || 'Panggungan',
+        date: r.event_date || '',
+        time: r.event_time || '',
+        location: r.location || '',
+        status: r.status || 'Terjadwal',
+        pic: r.pic || '',
+        notes: r.notes || '',
+      }));
+      if (!scheduleTableChannel) {
+        scheduleTableChannel = supabaseClient
+          .channel('cc_schedules_live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, async () => {
+            await syncSchedulesFromDb();
+            if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
+            renderRightPanel();
+          })
+          .subscribe();
+      }
+      return true;
+    } catch (e) {
+      scheduleTableReady = false;
+      return false;
+    }
+  }
+
+  async function syncKpisFromDb() {
+    if (!supabaseClient || !supabaseUser) return false;
+    try {
+      const { data, error } = await supabaseClient
+        .from('platform_kpis')
+        .select('id, platform_id, label, source, unit, baseline, target, current_value, platform_handle, platform_url, sort_order, updated_at')
+        .order('sort_order', { ascending: true });
+      if (error) { kpiTableReady = false; return false; }
+      kpiTableReady = true;
+      if (Array.isArray(data) && data.length) {
+        state.kpis = data.map((r) => ({
+          id: r.id,
+          platformId: r.platform_id || '',
+          label: r.label || '',
+          source: r.source || '',
+          unit: r.unit || '',
+          baseline: Number(r.baseline) || 0,
+          target: Number(r.target) || 0,
+          current: Number(r.current_value) || 0,
+          sortOrder: Number(r.sort_order) || 0,
+        }));
+        state.platforms = state.platforms || {};
+        data.forEach((r) => {
+          if (r.platform_id && PLATFORM_LOGOS[r.platform_id]) {
+            state.platforms[r.platform_id] = {
+              ...(state.platforms[r.platform_id] || {}),
+              ...(r.platform_handle ? { handle: r.platform_handle } : {}),
+              ...(r.platform_url ? { url: r.platform_url } : {}),
+            };
+          }
+        });
+      }
+      if (!kpiTableChannel) {
+        kpiTableChannel = supabaseClient
+          .channel('cc_kpis_live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_kpis' }, async () => {
+            await syncKpisFromDb();
+            if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
+          })
+          .subscribe();
+      }
+      return true;
+    } catch (e) {
+      kpiTableReady = false;
+      return false;
+    }
+  }
+
   async function syncNow() {
     if (pendingWrite && isAdmin()) await pushToCloud(false);
     else await pullFromCloud(false);
+    await Promise.all([syncSchedulesFromDb(), syncKpisFromDb()]);
     if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
     renderRightPanel();
   }
@@ -520,21 +639,34 @@
         else if (nr !== userProfile.role) window.location.reload();
       }).subscribe();
 
-    // Load local cache then sync cloud
+    // Load local cache immediately and show shell fast (cloud sync right after)
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       state = raw ? mergeState(JSON.parse(raw)) : getDefaultState();
     } catch (e) {
       state = getDefaultState();
     }
-    await pullFromCloud(true);
+
+    renderShell();
+    gate?.classList.add('hidden');
+    wrap?.classList.remove('hidden');
+    if (typeof onReady === 'function') onReady();
+
+    // Pull latest cloud state + dedicated Supabase tables in background
+    Promise.all([pullFromCloud(true), syncSchedulesFromDb(), syncKpisFromDb()]).then(() => {
+      if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
+      renderRightPanel();
+    });
 
     if (isAdmin()) {
-      const { count } = await supabaseClient
+      supabaseClient
         .from('user_profiles')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'pending');
-      pendingUsersCount = count || 0;
+        .eq('role', 'pending')
+        .then(({ count }) => {
+          pendingUsersCount = count || 0;
+          renderRightPanel();
+        });
     }
 
     supabaseChannel = supabaseClient.channel('cc_dash_live')
@@ -552,17 +684,14 @@
           setSyncIcon('ok');
         }
       }).subscribe();
-
-    renderShell();
-    gate?.classList.add('hidden');
-    wrap?.classList.remove('hidden');
-    if (typeof onReady === 'function') onReady();
   }
 
   async function logout() {
     if (isAdmin() && pendingWrite) await pushToCloud(true);
     if (roleChannel && supabaseClient) { try { supabaseClient.removeChannel(roleChannel); } catch (e) {} }
     if (supabaseChannel && supabaseClient) { try { supabaseClient.removeChannel(supabaseChannel); } catch (e) {} }
+    if (scheduleTableChannel && supabaseClient) { try { supabaseClient.removeChannel(scheduleTableChannel); } catch (e) {} }
+    if (kpiTableChannel && supabaseClient) { try { supabaseClient.removeChannel(kpiTableChannel); } catch (e) {} }
     if (supabaseClient) { try { await supabaseClient.auth.signOut(); } catch (e) {} }
     window.location.replace('login.html');
   }
@@ -573,6 +702,10 @@
     getUser: () => supabaseUser,
     getProfile: () => userProfile,
     getClient: () => supabaseClient,
+    hasScheduleTable: () => scheduleTableReady,
+    hasKpiTable: () => kpiTableReady,
+    syncSchedulesFromDb,
+    syncKpisFromDb,
     getPlatform,
     isAdmin, requireAdmin,
     esc, fmtNum, showToast, openModal, closeModal,

@@ -338,9 +338,16 @@
     renderFinance();
   }
 
-  function openModalForm(id = null) {
+  function getScheduleEvents() {
+    const list = Array.isArray(CC.getState().schedules) ? CC.getState().schedules : [];
+    return [...list].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
+
+  function openModalForm(id = null, presetEventId = '') {
     if (!CC.requireAdmin(false)) return;
     const existing = id ? transactions.find((t) => t.id === id) : null;
+    const events = getScheduleEvents();
+    const presetEv = presetEventId ? events.find((ev) => ev.id === presetEventId) : null;
     const today = new Date().toISOString().slice(0, 10);
     const defaultYear = filters.year !== 'ALL' ? filters.year : today.slice(0, 4);
     const defaultDate = filters.month !== 'ALL' ? `${defaultYear}-${filters.month}-01` : (filters.year !== 'ALL' ? `${defaultYear}-${today.slice(5)}` : today);
@@ -348,10 +355,10 @@
       tx_type: 'income',
       category: 'Panggung / Event',
       wallet_status: 'kas',
-      title: '',
+      title: presetEv ? `Fee ${presetEv.title}` : '',
       amount: '',
-      tx_date: defaultDate,
-      notes: '',
+      tx_date: presetEv?.date || defaultDate,
+      notes: presetEv ? `Event: ${presetEv.title}${presetEv.location ? ' (' + presetEv.location + ')' : ''}` : '',
     };
 
     const cats = tx.tx_type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -381,6 +388,13 @@
         <div id="fx-cat-custom-wrap" class="${isCustomCat ? '' : 'hidden'}">
           <label for="fx-cat-custom" class="block text-xs txt-sub mb-1">Kategori lainnya</label>
           <input id="fx-cat-custom" ${isCustomCat ? 'required' : ''} value="${isCustomCat ? esc(tx.category) : ''}" placeholder="Contoh: Endorsement, Sewa Studio, Donasi" class="w-full min-h-[42px] rounded-xl px-3" />
+        </div>
+        <div id="fx-schedule-wrap" class="${tx.tx_type === 'income' && events.length ? '' : 'hidden'}">
+          <label for="fx-schedule-ev" class="block text-xs txt-sub mb-1">Terkait jadwal di Schedule (opsional)</label>
+          <select id="fx-schedule-ev" onchange="FN.onScheduleEventChange(this.value)" class="w-full min-h-[42px] rounded-xl px-3">
+            <option value="">-- Tidak terkait event tertentu --</option>
+            ${events.map((ev) => `<option value="${esc(ev.id)}" ${presetEventId === ev.id ? 'selected' : ''}>[${esc(ev.category || 'Agenda')}] ${esc(ev.title)} (${esc(ev.date || '-')})</option>`).join('')}
+          </select>
         </div>
         <div>
           <label for="fx-title" class="block text-xs txt-sub mb-1">Nama transaksi</label>
@@ -431,6 +445,28 @@
         statusSel.disabled = false;
       }
     }
+    const schWrap = document.getElementById('fx-schedule-wrap');
+    if (schWrap) {
+      const hasEvents = getScheduleEvents().length > 0;
+      schWrap.classList.toggle('hidden', val !== 'income' || !hasEvents);
+    }
+  }
+
+  function onScheduleEventChange(evId) {
+    if (!evId) return;
+    const ev = getScheduleEvents().find((x) => x.id === evId);
+    if (!ev) return;
+    const titleEl = document.getElementById('fx-title');
+    const noteEl = document.getElementById('fx-notes');
+    const catEl = document.getElementById('fx-cat');
+    const dateEl = document.getElementById('fx-date');
+    if (catEl && INCOME_CATEGORIES.includes('Panggung / Event')) {
+      catEl.value = 'Panggung / Event';
+      onCategoryChange('Panggung / Event');
+    }
+    if (titleEl && !titleEl.value.trim()) titleEl.value = `Fee ${ev.title}`;
+    if (noteEl && !noteEl.value.trim()) noteEl.value = `Event: ${ev.title}${ev.location ? ' (' + ev.location + ')' : ''}`;
+    if (dateEl && ev.date) dateEl.value = ev.date;
   }
 
   function onCategoryChange(val) {
@@ -459,6 +495,8 @@
       }
     }
     const txType = document.getElementById('fx-type').value;
+    const schEl = document.getElementById('fx-schedule-ev');
+    const selectedScheduleId = (txType === 'income' && schEl && schEl.value) ? schEl.value : null;
     const payload = {
       id: id || 'tx_' + Date.now(),
       tx_type: txType,
@@ -471,7 +509,12 @@
       updated_at: new Date().toISOString(),
       updated_by: CC.getUser()?.email || '',
     };
-    const { error } = await CC.getClient().from('finance_transactions').upsert(payload, { onConflict: 'id' });
+    if (selectedScheduleId && CC.hasScheduleTable()) payload.schedule_id = selectedScheduleId;
+    let { error } = await CC.getClient().from('finance_transactions').upsert(payload, { onConflict: 'id' });
+    if (error && payload.schedule_id && String(error.message || '').includes('schedule_id')) {
+      delete payload.schedule_id;
+      ({ error } = await CC.getClient().from('finance_transactions').upsert(payload, { onConflict: 'id' }));
+    }
     if (error) { CC.showToast('Gagal menyimpan: ' + error.message, 'error'); return; }
     CC.closeModal();
     CC.showToast('Transaksi tersimpan.');
@@ -581,6 +624,7 @@
     openModalForm,
     onTypeChange,
     onCategoryChange,
+    onScheduleEventChange,
     saveTx,
     toggleStatus,
     confirmDelete,
@@ -590,6 +634,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     window.renderCurrentPage = () => loadTransactions();
-    CC.bootPage('finance', () => loadTransactions());
+    CC.bootPage('finance', async () => {
+      await loadTransactions();
+      const evId = new URLSearchParams(window.location.search).get('event');
+      if (evId && canEdit()) {
+        openModalForm(null, evId);
+      }
+    });
   });
 })();
