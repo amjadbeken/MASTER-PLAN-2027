@@ -101,7 +101,7 @@
         id: 'tiktok',
         metric: `${fmt(st.kpis.find((k) => k.id === 'tiktok_followers')?.current ?? st.kpis.find((k) => k.id === 'tiktok_followers')?.baseline ?? 0)}K`,
         unitLabel: 'followers',
-        sub: st.platforms?.tiktok?.handle || '@colorcode',
+        sub: st.platforms?.tiktok?.handle || '@colorrrcode',
       },
     ];
 
