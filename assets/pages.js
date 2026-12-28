@@ -576,7 +576,8 @@
             <div class="inline-flex flex-wrap justify-end gap-1.5">
               ${u.role !== 'viewer' ? `<button type="button" onclick="PG.setUserRole('${esc(u.id)}','viewer')" class="ui-btn-outline rounded-xl px-3 py-1.5 text-xs font-semibold">${u.role === 'pending' ? 'Approve Viewer' : 'Viewer'}</button>` : ''}
               ${u.role !== 'admin' ? `<button type="button" onclick="PG.setUserRole('${esc(u.id)}','admin')" class="ui-btn-primary rounded-xl px-3 py-1.5 text-xs font-semibold">Admin</button>` : ''}
-              ${u.role !== 'pending' ? `<button type="button" onclick="PG.setUserRole('${esc(u.id)}','pending')" class="rounded-xl px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10">Cabut</button>` : ''}
+              ${u.role !== 'pending' ? `<button type="button" onclick="PG.setUserRole('${esc(u.id)}','pending')" class="ui-btn-outline rounded-xl px-3 py-1.5 text-xs font-semibold txt-muted">Cabut</button>` : ''}
+              <button type="button" onclick="PG.confirmDeleteUser('${esc(u.id)}')" class="rounded-xl px-3 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10">Hapus</button>
             </div>`}</td>
         </tr>`;
     }).join('');
@@ -587,6 +588,43 @@
     if (error) { CC.showToast('Gagal mengubah role.', 'error'); return; }
     CC.showToast(`Role diubah: ${role}`);
     loadAdminUsers();
+  }
+
+  function confirmDeleteUser(id) {
+    if (!CC.requireAdmin(false)) return;
+    if (id === CC.getUser()?.id) { CC.showToast('Tidak bisa menghapus akun Anda sendiri.', 'error'); return; }
+    const u = adminUsers.find((x) => x.id === id);
+    if (!u) return;
+    CC.openModal(`
+      <div class="space-y-4">
+        <h3 class="font-display font-bold text-lg">Hapus akun permanen?</h3>
+        <p class="text-sm txt-sub">Akun <strong>${esc(u.full_name || u.email)}</strong> (<span class="font-mono text-xs">${esc(u.email)}</span>) akan dihapus permanen dari sistem login dan daftar user, bukan sekadar dicabut aksesnya.</p>
+        <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border);">
+          <button type="button" onclick="CC.closeModal()" class="ui-btn-outline rounded-xl px-4 py-2 text-xs font-semibold">Batal</button>
+          <button id="btn-confirm-del-user" type="button" onclick="PG.deleteUser('${esc(u.id)}')" class="rounded-xl bg-red-600 text-white px-4 py-2 text-xs font-semibold">Ya, hapus permanen</button>
+        </div>
+      </div>`);
+  }
+
+  async function deleteUser(id) {
+    if (!CC.requireAdmin(false)) return;
+    if (id === CC.getUser()?.id) { CC.showToast('Tidak bisa menghapus akun Anda sendiri.', 'error'); return; }
+    const btn = document.getElementById('btn-confirm-del-user');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menghapus...'; }
+    const { error } = await CC.getClient().rpc('admin_delete_user', { target_user_id: id });
+    if (error) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Ya, hapus permanen'; }
+      const msg = String(error.message || '');
+      if (msg.includes('admin_delete_user') || error.code === 'PGRST202' || error.code === '42883') {
+        CC.showToast('Jalankan supabase_admin_delete_user.sql di Supabase SQL Editor dulu.', 'error');
+      } else {
+        CC.showToast('Gagal menghapus akun: ' + msg, 'error');
+      }
+      return;
+    }
+    CC.closeModal();
+    CC.showToast('Akun dihapus permanen.', 'info');
+    await loadAdminUsers();
   }
 
   const RENDERERS = {
@@ -607,6 +645,8 @@
     updateKpi,
     setAdminFilter: (f) => { adminFilter = f; drawAdminTable(); },
     setUserRole,
+    confirmDeleteUser,
+    deleteUser,
   };
 
   document.addEventListener('DOMContentLoaded', () => {

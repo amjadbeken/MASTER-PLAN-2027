@@ -633,6 +633,10 @@
     if (roleChannel) { try { supabaseClient.removeChannel(roleChannel); } catch (e) {} }
     roleChannel = supabaseClient.channel('self_role_' + supabaseUser.id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'user_profiles', filter: 'id=eq.' + supabaseUser.id }, (ch) => {
+        if (ch.eventType === 'DELETE') {
+          supabaseClient.auth.signOut().finally(() => window.location.replace('login.html'));
+          return;
+        }
         const nr = ch.new?.role;
         if (!nr || nr === 'pending') window.location.replace('login.html');
         else if (nr !== userProfile.role) window.location.reload();
