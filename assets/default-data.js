@@ -12,7 +12,7 @@ window.COLORCODE_DEFAULT_STATE = {
   },
   "meta": {
     "headline": "COLORCODE 2027",
-    "subtitle": "Jadwal rilis, panggung, aktivasi, KPI, dan keuangan band untuk tahun 2027.",
+    "subtitle": "Jadwal rilis, panggung, KPI, dan keuangan band untuk tahun 2027.",
     "anchorTitle": "The Sounds Project Vol. 10",
     "anchorDate": "6-8 Agustus 2027, Ancol Jakarta",
     "anchorIsoDate": "2027-08-06"
@@ -36,7 +36,7 @@ window.COLORCODE_DEFAULT_STATE = {
       "handle": "COLORCODE",
       "url": "https://www.youtube.com/results?search_query=COLORCODE+band+yogyakarta"
     },
-      "tiktok": {
+    "tiktok": {
       "id": "tiktok",
       "name": "TikTok",
       "handle": "@colorrrcode",

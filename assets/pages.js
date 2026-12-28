@@ -15,8 +15,6 @@
   let selectedQuarter = 'ALL';
   let roadmapSearch = '';
   let roadmapTrack = 'ALL';
-  let activationFilter = 'ALL';
-  let activationSearch = '';
   let adminFilter = 'ALL';
   let adminUsers = [];
   let adminChannel = null;
@@ -451,139 +449,7 @@
   }
 
   // =========================================================================
-  // 03. AKTIVASI (activations.html)
-  // =========================================================================
-  function renderActivations() {
-    document.querySelectorAll('.afilter-btn').forEach((btn) => {
-      const active = btn.dataset.afilter === activationFilter;
-      btn.className = `afilter-btn min-h-[38px] whitespace-nowrap rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${active ? 'nav-item-active' : 'ui-card hover:opacity-85'}`;
-    });
-
-    const q = (activationSearch || '').trim().toLowerCase();
-    const list = S().activations.filter((a) =>
-      (activationFilter === 'ALL' || a.category === activationFilter) &&
-      (!q || `${a.title} ${a.brief} ${a.sponsorFit}`.toLowerCase().includes(q))
-    );
-    document.getElementById('activation-count').textContent = `${list.length} program`;
-
-    const grid = document.getElementById('activations-grid');
-    if (!list.length) {
-      grid.innerHTML = `<div class="col-span-full ui-card rounded-2xl p-8 text-center text-sm txt-muted">Tidak ada program pada filter ini.</div>`;
-      return;
-    }
-
-    grid.innerHTML = list.map((a) => {
-      const tot = (a.checklist || []).length, done = (a.checklist || []).filter((c) => c.done).length;
-      const pct = tot > 0 ? Math.round((done / tot) * 100) : 0;
-      return `
-        <article class="ui-card rounded-2xl p-4 flex flex-col justify-between gap-4">
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[11px] font-mono txt-muted">${esc(a.quarter)} | ${esc(a.category)}</span>
-              ${statusPill(a.status)}
-            </div>
-            <button type="button" onclick="PG.openActivationDetail('${esc(a.id)}')" class="w-full text-left space-y-1 hover:opacity-80 transition">
-              <h2 class="font-display font-bold text-base leading-snug">${esc(a.title)}</h2>
-              <p class="text-xs txt-sub line-clamp-2">${esc(a.brief)}</p>
-            </button>
-          </div>
-          <button type="button" onclick="PG.openActivationDetail('${esc(a.id)}')" class="w-full text-left space-y-1.5 pt-3 border-t" style="border-color: var(--border);">
-            <div class="flex justify-between text-xs txt-muted"><span>${esc(a.budgetTier)}</span><span class="font-mono">${done}/${tot}</span></div>
-            <div class="h-1.5 w-full rounded-full ui-subtle overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%; background: var(--accent-solid);"></div></div>
-          </button>
-        </article>`;
-    }).join('');
-  }
-
-  function openActivationDetail(id) {
-    const a = S().activations.find((x) => x.id === id);
-    if (!a) return;
-    CC.openModal(`
-      <div class="space-y-4">
-        <div class="flex items-start justify-between gap-3">
-          <div><p class="text-xs font-mono txt-muted">${esc(a.quarter)} | ${esc(a.category)}</p><h3 class="font-display font-bold text-lg mt-1">${esc(a.title)}</h3></div>
-          <button type="button" onclick="CC.closeModal()" aria-label="Tutup" class="w-9 h-9 rounded-full ui-subtle">✕</button>
-        </div>
-        <div>${statusPill(a.status)}</div>
-        <p class="text-sm txt-sub leading-relaxed">${esc(a.brief)}</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="ui-subtle rounded-xl p-3"><p class="txt-muted">Audiens</p><p class="font-semibold mt-0.5">${esc(a.audience)}</p></div>
-          <div class="ui-subtle rounded-xl p-3"><p class="txt-muted">Kanal</p><p class="font-semibold mt-0.5">${esc(a.channel)}</p></div>
-          <div class="ui-subtle rounded-xl p-3"><p class="txt-muted">Target</p><p class="font-semibold mt-0.5">${esc(a.impact)}</p></div>
-          <div class="ui-subtle rounded-xl p-3"><p class="txt-muted">Sponsor & Biaya</p><p class="font-semibold mt-0.5">${esc(a.sponsorFit)} (${esc(a.budgetTier)})</p></div>
-        </div>
-        <div class="space-y-2">
-          <h4 class="font-display font-bold text-sm">Checklist</h4>
-          ${a.checklist.map((c, i) => `
-            <div class="ui-subtle rounded-xl px-3 py-2 flex items-center gap-2 text-xs">
-              <input type="checkbox" ${c.done ? 'checked' : ''} ${canEdit() ? '' : 'disabled'} onchange="PG.toggleCheck('${esc(a.id)}', ${i})" class="w-4 h-4" />
-              <span class="flex-1 ${c.done ? 'line-through txt-muted' : ''}">${esc(c.text)}</span>
-              ${canEdit() ? `<button type="button" onclick="PG.deleteCheck('${esc(a.id)}', ${i})" aria-label="Hapus item" class="text-red-500 px-1">✕</button>` : ''}
-            </div>`).join('')}
-          ${canEdit() ? `<form onsubmit="PG.addCheck(event, '${esc(a.id)}')" class="flex gap-2 pt-1">
-            <input id="new-check-text" placeholder="Tambah langkah..." class="flex-1 min-h-[40px] rounded-xl px-3 text-xs" />
-            <button type="submit" class="ui-btn-primary rounded-xl px-4 text-xs font-semibold">Tambah</button>
-          </form>` : ''}
-        </div>
-        <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--border);">
-          ${canEdit() ? `<button type="button" onclick="PG.deleteActivation('${esc(a.id)}')" class="text-xs font-semibold text-red-500 px-3 py-2 rounded-xl hover:bg-red-500/10">Hapus</button>` : '<span></span>'}
-          <div class="flex gap-2">
-            ${canEdit() ? `<button type="button" onclick="PG.openActivationModal('${esc(a.id)}')" class="ui-btn-outline rounded-xl px-4 py-2 text-xs font-semibold">Edit</button>` : ''}
-            <button type="button" onclick="CC.closeModal()" class="ui-btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Tutup</button>
-          </div>
-        </div>
-      </div>`);
-  }
-  function toggleCheck(id, i) { if (!CC.requireAdmin(false)) return; const a = S().activations.find((x) => x.id === id); if (!a || !a.checklist[i]) return; a.checklist[i].done = !a.checklist[i].done; CC.saveState('Checklist'); renderActivations(); openActivationDetail(id); }
-  function deleteCheck(id, i) { if (!CC.requireAdmin(false)) return; const a = S().activations.find((x) => x.id === id); if (!a) return; a.checklist.splice(i, 1); CC.saveState('Checklist'); renderActivations(); openActivationDetail(id); }
-  function addCheck(e, id) { e.preventDefault(); if (!CC.requireAdmin(false)) return; const v = document.getElementById('new-check-text').value.trim(); if (!v) return; const a = S().activations.find((x) => x.id === id); if (!a) return; a.checklist.push({ text: v, done: false }); CC.saveState('Checklist'); renderActivations(); openActivationDetail(id); }
-
-  function openActivationModal(id = null) {
-    if (!CC.requireAdmin(false)) return;
-    const a = id ? S().activations.find((x) => x.id === id) : { title: '', category: 'Live Experience', quarter: 'Q2', audience: '', channel: '', impact: '', budgetTier: 'Rp 25-40 Jt', status: 'Dalam Rencana', sponsorFit: '', brief: '' };
-    CC.openModal(`
-      <div class="flex items-center justify-between mb-4"><h3 class="font-display font-bold text-lg">${id ? 'Edit Aktivasi' : 'Tambah Aktivasi'}</h3><button type="button" onclick="CC.closeModal()" aria-label="Tutup" class="w-9 h-9 rounded-full ui-subtle">✕</button></div>
-      <form onsubmit="PG.saveActivation(event, '${esc(id || '')}')" class="space-y-3 text-sm">
-        <input id="act-title" required placeholder="Nama program" value="${esc(a.title)}" class="w-full min-h-[42px] rounded-xl px-3 py-2" />
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <select id="act-cat" aria-label="Kategori" class="min-h-[42px] rounded-xl px-3">${CC.CATEGORY_LIST.map((c) => `<option value="${c}" ${a.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
-          <select id="act-q" aria-label="Kuartal" class="min-h-[42px] rounded-xl px-3">${['Q1', 'Q2', 'Q3', 'Q4'].map((q) => `<option value="${q}" ${a.quarter === q ? 'selected' : ''}>${q}</option>`).join('')}</select>
-          <select id="act-st" aria-label="Status" class="min-h-[42px] rounded-xl px-3">${Object.keys(CC.STATUS_CLASS).map((s) => `<option value="${s}" ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <input id="act-aud" required placeholder="Audiens" value="${esc(a.audience)}" class="min-h-[42px] rounded-xl px-3" />
-          <input id="act-chn" required placeholder="Kanal" value="${esc(a.channel)}" class="min-h-[42px] rounded-xl px-3" />
-          <input id="act-tier" required placeholder="Budget" value="${esc(a.budgetTier)}" class="min-h-[42px] rounded-xl px-3" />
-          <input id="act-spn" required placeholder="Sponsor" value="${esc(a.sponsorFit)}" class="min-h-[42px] rounded-xl px-3" />
-        </div>
-        <input id="act-impact" required placeholder="Target" value="${esc(a.impact)}" class="w-full min-h-[42px] rounded-xl px-3" />
-        <textarea id="act-brief" rows="2" required placeholder="Ringkasan program" class="w-full rounded-xl px-3 py-2">${esc(a.brief)}</textarea>
-        <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="CC.closeModal()" class="ui-btn-outline rounded-xl px-4 py-2 text-xs font-semibold">Batal</button><button type="submit" class="ui-btn-primary rounded-xl px-4 py-2 text-xs font-semibold">Simpan</button></div>
-      </form>`);
-  }
-  function saveActivation(e, id) {
-    e.preventDefault();
-    if (!CC.requireAdmin(false)) return;
-    const list = S().activations;
-    const ex = id ? list.find((x) => x.id === id) : null;
-    const payload = { id: id || 'a_' + Date.now(), title: document.getElementById('act-title').value.trim(), category: document.getElementById('act-cat').value, quarter: document.getElementById('act-q').value, audience: document.getElementById('act-aud').value.trim(), channel: document.getElementById('act-chn').value.trim(), impact: document.getElementById('act-impact').value.trim(), budgetTier: document.getElementById('act-tier').value.trim(), status: document.getElementById('act-st').value, sponsorFit: document.getElementById('act-spn').value.trim(), brief: document.getElementById('act-brief').value.trim(), checklist: ex ? ex.checklist : [] };
-    if (ex) list[list.findIndex((x) => x.id === id)] = payload; else list.unshift(payload);
-    CC.saveState('Simpan aktivasi');
-    renderActivations();
-    CC.closeModal();
-    CC.showToast('Aktivasi disimpan.');
-  }
-  function deleteActivation(id) {
-    if (!CC.requireAdmin(false)) return;
-    S().activations = S().activations.filter((a) => a.id !== id);
-    CC.saveState('Hapus aktivasi');
-    renderActivations();
-    CC.closeModal();
-    CC.showToast('Aktivasi dihapus.', 'info');
-  }
-
-  // =========================================================================
-  // 04. KPI SCORECARD (budget.html) - Anggaran removed
+  // 03. KPI SCORECARD (budget.html) - Anggaran removed
   // =========================================================================
   function renderBudgetAndKpi() {
     const st = S();
@@ -726,7 +592,6 @@
   const RENDERERS = {
     overview: renderOverview,
     masterplan: renderMasterPlan,
-    activations: renderActivations,
     budget: renderBudgetAndKpi,
     admin: loadAdminUsers,
   };
@@ -739,9 +604,6 @@
     setRoadmapSearch: (v) => { roadmapSearch = v; renderMasterPlan(); },
     setRoadmapTrack: (v) => { roadmapTrack = v; renderMasterPlan(); },
     quickMilestoneStatus, openMilestoneModal, saveMilestone, confirmDeleteMilestone, deleteMilestone,
-    setActivationFilter: (c) => { activationFilter = c; renderActivations(); },
-    setActivationSearch: (v) => { activationSearch = v; renderActivations(); },
-    openActivationDetail, toggleCheck, deleteCheck, addCheck, openActivationModal, saveActivation, deleteActivation,
     updateKpi,
     setAdminFilter: (f) => { adminFilter = f; drawAdminTable(); },
     setUserRole,

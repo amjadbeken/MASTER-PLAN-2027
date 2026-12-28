@@ -14,7 +14,6 @@
     { id: 'overview', file: 'index.html', label: 'Ringkasan', icon: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/>' },
     { id: 'schedule', file: 'schedule.html', label: 'Schedule', icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>' },
     { id: 'masterplan', file: 'masterplan.html', label: 'Master Plan', icon: '<path d="M3 6h18M3 12h12M3 18h8"/><circle cx="19" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>' },
-    { id: 'activations', file: 'activations.html', label: 'Aktivasi', icon: '<path d="M4 7h16M4 12h16M4 17h10"/>' },
     { id: 'budget', file: 'budget.html', label: 'KPI Scorecard', icon: '<path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/>' },
     { id: 'finance', file: 'finance.html', label: 'Finance', icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>' },
   ];
@@ -308,7 +307,7 @@
       else if (days === 0) countdownText = 'Hari ini';
     } catch (e) {}
 
-    const activeActs = (state.activations || []).slice(0, 3);
+    const topMilestones = (state.roadmap || []).slice(0, 3);
 
     right.innerHTML = `
       <!-- Top Bar: Cloud Sync Icon + Theme Toggle + User Profile/Logout -->
@@ -381,17 +380,17 @@
         </div>
       </div>
 
-      <!-- Active Campaigns List -->
+      <!-- Master Plan Preview -->
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <h3 class="font-display font-bold text-sm">Aktivasi</h3>
-          <a href="activations.html" class="text-[11px] txt-muted hover:underline">Semua</a>
+          <h3 class="font-display font-bold text-sm">Master Plan</h3>
+          <a href="masterplan.html" class="text-[11px] txt-muted hover:underline">Semua</a>
         </div>
         <div class="space-y-2">
-          ${activeActs.map((a) => `
-            <a href="activations.html" class="block rounded-xl px-2.5 py-2 ui-card hover:opacity-80 transition">
-              <p class="text-xs font-semibold truncate">${esc(a.title)}</p>
-              <p class="text-[11px] txt-muted truncate">${esc(a.quarter)}, ${esc(a.category)}</p>
+          ${topMilestones.map((m) => `
+            <a href="masterplan.html?q=${encodeURIComponent(m.quarter || 'Q1')}" class="block rounded-xl px-2.5 py-2 ui-card hover:opacity-80 transition">
+              <p class="text-xs font-semibold truncate">${esc(m.title)}</p>
+              <p class="text-[11px] txt-muted truncate">${esc(m.month || m.quarter)} 2027, ${esc(m.track)}</p>
             </a>`).join('')}
         </div>
       </div>
