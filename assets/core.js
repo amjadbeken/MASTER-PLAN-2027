@@ -66,8 +66,13 @@
   let roleChannel = null;
   let scheduleTableChannel = null;
   let kpiTableChannel = null;
+  let financeTableChannel = null;
   let scheduleTableReady = false;
   let kpiTableReady = false;
+  let financeTableReady = false;
+  let financeTableError = '';
+  let financeRows = [];
+  let lastAutoSyncAt = 0;
   let cloudTimer = null;
   let pendingWrite = false;
   let lastSavedTime = null;
@@ -226,13 +231,13 @@
     }
   }
 
-  async function pullFromCloud(silent = true) {
+  async function pullFromCloud(silent = true, forceCloud = false) {
     if (!supabaseClient || !supabaseUser) return false;
     setSyncIcon('saving');
     try {
       const { data, error } = await supabaseClient
         .from('colorcode_dashboards')
-        .select('payload')
+        .select('*')
         .eq('id', SUPABASE_ROW_ID)
         .maybeSingle();
       if (error) {
@@ -243,8 +248,14 @@
       if (data?.payload?.meta) {
         const rt = Date.parse(data.payload._meta?.updatedAt || '') || 0;
         const lt = Date.parse(state._meta?.updatedAt || '') || 0;
-        if (rt >= lt) {
+        if (forceCloud || rt >= lt) {
+          const prevSchedules = scheduleTableReady ? state.schedules : null;
+          const prevKpis = kpiTableReady ? state.kpis : null;
+          const prevPlatforms = kpiTableReady ? state.platforms : null;
           state = mergeState(data.payload);
+          if (prevSchedules) state.schedules = prevSchedules;
+          if (prevKpis) state.kpis = prevKpis;
+          if (prevPlatforms) state.platforms = { ...state.platforms, ...prevPlatforms };
           lastSavedTime = state._meta?.updatedAt ? new Date(state._meta.updatedAt) : new Date();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           if (!silent) showToast('Data terbaru dimuat.');
@@ -500,13 +511,30 @@
     themeFadeTimer = setTimeout(() => root.classList.remove('theme-animating'), 420);
   }
 
+  // Batched full-table reader: fetches all columns (*) and all rows across pages of batchSize
+  async function fetchAllRows(table, orderCol = null, ascending = true, batchSize = 500) {
+    if (!supabaseClient) return { data: null, error: { message: 'No Supabase client' } };
+    const all = [];
+    let from = 0;
+    const maxBatches = 50; // up to 25,000 rows safety cap
+    for (let b = 0; b < maxBatches; b++) {
+      let q = supabaseClient.from(table).select('*');
+      if (orderCol) q = q.order(orderCol, { ascending });
+      if (typeof q.range === 'function') q = q.range(from, from + batchSize - 1);
+      const { data, error } = await q;
+      if (error) return { data: null, error };
+      const chunk = Array.isArray(data) ? data : [];
+      all.push(...chunk);
+      if (chunk.length < batchSize) break;
+      from += batchSize;
+    }
+    return { data: all, error: null };
+  }
+
   async function syncSchedulesFromDb() {
     if (!supabaseClient || !supabaseUser) return false;
     try {
-      const { data, error } = await supabaseClient
-        .from('schedules')
-        .select('id, title, category, event_date, event_time, location, status, pic, notes')
-        .order('event_date', { ascending: true });
+      const { data, error } = await fetchAllRows('schedules', 'event_date', true, 500);
       if (error) { scheduleTableReady = false; return false; }
       scheduleTableReady = true;
       state.schedules = (data || []).map((r) => ({
@@ -525,6 +553,7 @@
           .channel('cc_schedules_live')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, async () => {
             await syncSchedulesFromDb();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
             if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
             renderRightPanel();
           })
@@ -540,10 +569,7 @@
   async function syncKpisFromDb() {
     if (!supabaseClient || !supabaseUser) return false;
     try {
-      const { data, error } = await supabaseClient
-        .from('platform_kpis')
-        .select('id, platform_id, label, source, unit, baseline, target, current_value, platform_handle, platform_url, sort_order, updated_at')
-        .order('sort_order', { ascending: true });
+      const { data, error } = await fetchAllRows('platform_kpis', 'sort_order', true, 500);
       if (error) { kpiTableReady = false; return false; }
       kpiTableReady = true;
       if (Array.isArray(data) && data.length) {
@@ -574,6 +600,7 @@
           .channel('cc_kpis_live')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_kpis' }, async () => {
             await syncKpisFromDb();
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
             if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
           })
           .subscribe();
@@ -585,10 +612,49 @@
     }
   }
 
+  async function syncFinanceFromDb() {
+    if (!supabaseClient || !supabaseUser) return false;
+    try {
+      const { data, error } = await fetchAllRows('finance_transactions', 'tx_date', false, 500);
+      if (error) {
+        financeTableReady = false;
+        financeTableError = error.message || 'Gagal memuat finance';
+        financeRows = [];
+        return false;
+      }
+      financeTableReady = true;
+      financeTableError = '';
+      financeRows = (data || []).map((r) => ({ ...r, amount: Number(r.amount) || 0 }));
+      if (!financeTableChannel) {
+        financeTableChannel = supabaseClient
+          .channel('cc_finance_live')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_transactions' }, async () => {
+            await syncFinanceFromDb();
+            if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
+          })
+          .subscribe();
+      }
+      return true;
+    } catch (e) {
+      financeTableReady = false;
+      financeTableError = String(e?.message || e);
+      return false;
+    }
+  }
+
+  async function syncAllFromSupabase(silent = true) {
+    // Strict sequence: pull master dashboard first, then overlay dedicated tables so nothing gets overwritten
+    await pullFromCloud(silent, true);
+    await Promise.all([syncSchedulesFromDb(), syncKpisFromDb(), syncFinanceFromDb()]);
+    lastSavedTime = new Date();
+    lastAutoSyncAt = Date.now();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    setSyncIcon('ok');
+  }
+
   async function syncNow() {
     if (pendingWrite && isAdmin()) await pushToCloud(false);
-    else await pullFromCloud(false);
-    await Promise.all([syncSchedulesFromDb(), syncKpisFromDb()]);
+    await syncAllFromSupabase(false);
     if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
     renderRightPanel();
   }
@@ -642,7 +708,7 @@
         else if (nr !== userProfile.role) window.location.reload();
       }).subscribe();
 
-    // Load local cache immediately and show shell fast (cloud sync right after)
+    // Seed baseline from local cache as fallback if offline, then wait for full batched Supabase sync while showing plain "Loading..."
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       state = raw ? mergeState(JSON.parse(raw)) : getDefaultState();
@@ -650,27 +716,26 @@
       state = getDefaultState();
     }
 
+    const adminCountTask = isAdmin()
+      ? supabaseClient
+          .from('user_profiles')
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'pending')
+          .then(({ count }) => { pendingUsersCount = count || 0; })
+          .catch(() => {})
+      : Promise.resolve();
+
+    let bootTimedOut = false;
+    await Promise.race([
+      Promise.all([syncAllFromSupabase(true), adminCountTask]),
+      new Promise((resolve) => setTimeout(() => { bootTimedOut = true; resolve(); }, 12000)),
+    ]);
+
     renderShell();
     gate?.classList.add('hidden');
     wrap?.classList.remove('hidden');
     if (typeof onReady === 'function') onReady();
-
-    // Pull latest cloud state + dedicated Supabase tables in background
-    Promise.all([pullFromCloud(true), syncSchedulesFromDb(), syncKpisFromDb()]).then(() => {
-      if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
-      renderRightPanel();
-    });
-
-    if (isAdmin()) {
-      supabaseClient
-        .from('user_profiles')
-        .select('id', { count: 'exact', head: true })
-        .eq('role', 'pending')
-        .then(({ count }) => {
-          pendingUsersCount = count || 0;
-          renderRightPanel();
-        });
-    }
+    if (bootTimedOut) showToast('Sebagian data cloud masih dimuat di latar belakang.', 'info');
 
     supabaseChannel = supabaseClient.channel('cc_dash_live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'colorcode_dashboards', filter: 'id=eq.' + SUPABASE_ROW_ID }, (ch) => {
@@ -679,7 +744,13 @@
         const it = Date.parse(inc._meta?.updatedAt || '') || 0;
         const ct = Date.parse(state._meta?.updatedAt || '') || 0;
         if (it > ct) {
+          const prevSchedules = scheduleTableReady ? state.schedules : null;
+          const prevKpis = kpiTableReady ? state.kpis : null;
+          const prevPlatforms = kpiTableReady ? state.platforms : null;
           state = mergeState(inc);
+          if (prevSchedules) state.schedules = prevSchedules;
+          if (prevKpis) state.kpis = prevKpis;
+          if (prevPlatforms) state.platforms = { ...state.platforms, ...prevPlatforms };
           lastSavedTime = new Date();
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
           if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
@@ -687,6 +758,16 @@
           setSyncIcon('ok');
         }
       }).subscribe();
+
+    // Auto-refresh silently when user returns to this browser tab (e.g. after editing in Supabase)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastAutoSyncAt > 5000) {
+        syncAllFromSupabase(true).then(() => {
+          if (typeof window.renderCurrentPage === 'function') window.renderCurrentPage();
+          renderRightPanel();
+        });
+      }
+    });
   }
 
   async function logout() {
@@ -695,6 +776,7 @@
     if (supabaseChannel && supabaseClient) { try { supabaseClient.removeChannel(supabaseChannel); } catch (e) {} }
     if (scheduleTableChannel && supabaseClient) { try { supabaseClient.removeChannel(scheduleTableChannel); } catch (e) {} }
     if (kpiTableChannel && supabaseClient) { try { supabaseClient.removeChannel(kpiTableChannel); } catch (e) {} }
+    if (financeTableChannel && supabaseClient) { try { supabaseClient.removeChannel(financeTableChannel); } catch (e) {} }
     if (supabaseClient) { try { await supabaseClient.auth.signOut(); } catch (e) {} }
     window.location.replace('login.html');
   }
@@ -705,10 +787,16 @@
     getUser: () => supabaseUser,
     getProfile: () => userProfile,
     getClient: () => supabaseClient,
+    fetchAllRows,
     hasScheduleTable: () => scheduleTableReady,
     hasKpiTable: () => kpiTableReady,
+    hasFinanceTable: () => financeTableReady,
+    getFinanceError: () => financeTableError,
+    getFinanceRows: () => financeRows,
     syncSchedulesFromDb,
     syncKpisFromDb,
+    syncFinanceFromDb,
+    syncAllFromSupabase,
     getPlatform,
     isAdmin, requireAdmin,
     esc, fmtNum, showToast, openModal, closeModal,

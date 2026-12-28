@@ -57,43 +57,34 @@
     return `${MONTH_NAMES[idx]} ${y}`;
   }
 
-  async function loadTransactions() {
-    const client = CC.getClient();
+  function syncFromCore(forceFetch = false) {
     const statusBanner = document.getElementById('fin-db-banner');
-    if (!client) return;
-
-    const { data, error } = await client
-      .from('finance_transactions')
-      .select('id, tx_type, category, wallet_status, title, amount, tx_date, notes, updated_by, updated_at')
-      .order('tx_date', { ascending: false });
-
-    if (error) {
-      dbReady = false;
-      dbErrorMsg = error.message;
-      transactions = [];
-      if (statusBanner) {
-        statusBanner.classList.remove('hidden');
-        statusBanner.innerHTML = `Tabel <code>public.finance_transactions</code> belum aktif di Supabase. Jalankan file <strong>supabase_finance_setup.sql</strong> di SQL Editor Supabase, lalu muat ulang halaman ini. <span class="font-mono text-[11px] opacity-80">(${esc(error.message)})</span>`;
+    const apply = () => {
+      dbReady = CC.hasFinanceTable();
+      dbErrorMsg = CC.getFinanceError();
+      if (!dbReady) {
+        transactions = [];
+        if (statusBanner) {
+          statusBanner.classList.remove('hidden');
+          statusBanner.innerHTML = `Tabel <code>public.finance_transactions</code> belum aktif di Supabase. Jalankan file <strong>supabase_finance_setup.sql</strong> di SQL Editor Supabase, lalu muat ulang halaman ini. <span class="font-mono text-[11px] opacity-80">(${esc(dbErrorMsg)})</span>`;
+        }
+        renderFinance();
+        return;
       }
+      if (statusBanner) statusBanner.classList.add('hidden');
+      transactions = CC.getFinanceRows() || [];
+      renderPeriodOptions();
       renderFinance();
-      return;
+    };
+    if (forceFetch) {
+      return CC.syncFinanceFromDb().then(apply);
     }
+    apply();
+    return Promise.resolve();
+  }
 
-    dbReady = true;
-    dbErrorMsg = '';
-    if (statusBanner) statusBanner.classList.add('hidden');
-    transactions = (data || []).map((r) => ({ ...r, amount: Number(r.amount) || 0 }));
-    renderPeriodOptions();
-    renderFinance();
-
-    if (!financeChannel) {
-      financeChannel = client
-        .channel('finance_tx_live')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'finance_transactions' }, () => {
-          loadTransactions();
-        })
-        .subscribe();
-    }
+  async function loadTransactions() {
+    return syncFromCore(true);
   }
 
   function renderPeriodOptions() {
@@ -633,9 +624,9 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    window.renderCurrentPage = () => loadTransactions();
-    CC.bootPage('finance', async () => {
-      await loadTransactions();
+    window.renderCurrentPage = () => syncFromCore(false);
+    CC.bootPage('finance', () => {
+      syncFromCore(false);
       const evId = new URLSearchParams(window.location.search).get('event');
       if (evId && canEdit()) {
         openModalForm(null, evId);

@@ -38,19 +38,18 @@
     return sign + 'Rp ' + Math.abs(Math.round(num)).toLocaleString('id-ID');
   }
 
-  async function loadOverviewFinance() {
-    const client = CC.getClient();
+  function loadOverviewFinance() {
     const kasEl = document.getElementById('ov-fin-kas');
     const credEl = document.getElementById('ov-fin-credit');
     const totEl = document.getElementById('ov-fin-total');
-    if (!client || !kasEl) return;
-    const { data, error } = await client.from('finance_transactions').select('tx_type, wallet_status, amount');
-    if (error || !data) {
+    if (!kasEl) return;
+    if (!CC.hasFinanceTable()) {
       kasEl.textContent = 'Belum aktif';
       credEl.textContent = '-';
       totEl.textContent = '-';
       return;
     }
+    const data = CC.getFinanceRows() || [];
     const incKas = data.filter((t) => t.tx_type === 'income' && t.wallet_status === 'kas').reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const incCredit = data.filter((t) => t.tx_type === 'income' && t.wallet_status === 'credit').reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const expTotal = data.filter((t) => t.tx_type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -530,10 +529,7 @@
   async function loadAdminUsers() {
     const client = CC.getClient();
     if (!client || !CC.isAdmin()) return;
-    const { data, error } = await client
-      .from('user_profiles')
-      .select('id, email, full_name, avatar_url, role, created_at')
-      .order('created_at', { ascending: false });
+    const { data, error } = await CC.fetchAllRows('user_profiles', 'created_at', false, 500);
     if (error) { CC.showToast('Gagal memuat daftar user.', 'error'); return; }
     adminUsers = data || [];
     drawAdminTable();
