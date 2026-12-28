@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>COLORCODE - Masterplan 2027</title>
+  <title>COLORCODE - Band Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="assets/tailwind-config.js?v=6"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -43,14 +43,14 @@
       class="cc-logo-auto w-full max-w-[360px] sm:max-w-[420px] h-auto object-contain select-none"
     />
 
-    <h1 class="mt-6 text-[15px] font-sans font-normal txt-sub">Masterplan 2027</h1>
+    <h1 class="mt-6 text-[15px] font-sans font-normal txt-sub">Band Tracker</h1>
 
     <div id="login-error" role="alert" class="hidden mt-5 w-full rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs text-red-600 dark:text-red-300"></div>
 
     <!-- Loading state -->
     <div id="view-loading" class="hidden mt-8 flex flex-col items-center gap-2">
       <div class="w-6 h-6 rounded-full border-2 border-current border-t-transparent animate-spin txt-muted" aria-hidden="true"></div>
-      <p class="text-xs txt-muted">Memeriksa akun...</p>
+      <p class="text-xs txt-muted">Loading...</p>
     </div>
 
     <!-- Single Google Login CTA -->
@@ -157,18 +157,33 @@
 
       async function check() {
         clrErr(); show('loading');
+        let settled = false;
+        const guard = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          showErr('Koneksi ke server terlalu lama. Coba muat ulang halaman.');
+          show('signin');
+        }, 8000);
         try {
           const { data } = await client.auth.getSession();
+          if (settled) return;
           const user = data?.session?.user;
-          if (!user) { show('signin'); return; }
+          if (!user) { settled = true; clearTimeout(guard); show('signin'); return; }
           const prof = await getProfile(user);
+          if (settled) return;
+          settled = true; clearTimeout(guard);
           if (prof.role === 'admin' || prof.role === 'viewer') { window.location.replace(nextTarget); return; }
           renderPending(prof);
           if (roleCh) { try { client.removeChannel(roleCh); } catch (e) {} }
           roleCh = client.channel('p_' + user.id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_profiles', filter: 'id=eq.' + user.id }, (ch) => {
             if (ch.new?.role === 'admin' || ch.new?.role === 'viewer') window.location.replace(nextTarget);
           }).subscribe();
-        } catch (err) { showErr(err.message || 'Gagal memeriksa akun.'); show('signin'); }
+        } catch (err) {
+          if (settled) return;
+          settled = true; clearTimeout(guard);
+          showErr(err.message || 'Gagal memuat akun.');
+          show('signin');
+        }
       }
 
       check();
