@@ -96,7 +96,7 @@
   <script>
     window.addEventListener('DOMContentLoaded', function () {
       const cfg = window.COLORCODE_SUPABASE_CONFIG || {};
-      const ALLOWED = ['index.html', 'schedule.html', 'masterplan.html', 'activations.html', 'budget.html', 'finance.html', 'admin.html'];
+      const ALLOWED = ['index.html', 'schedule.html', 'masterplan.html', 'budget.html', 'finance.html', 'admin.html'];
       const rawNext = new URLSearchParams(window.location.search).get('next') || 'index.html';
       const nextTarget = ALLOWED.includes(rawNext) ? rawNext : 'index.html';
 
